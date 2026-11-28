@@ -103,15 +103,19 @@ def coreMismatches (locals : NameMap ConstantInfo) (env : Environment) : Array N
 def isUnder (path : System.FilePath) (dir : System.FilePath) : Bool :=
   path.toString.startsWith (dir.toString ++ "/")
 
-/-- Every imported module must come from the toolchain or from the project's packages. -/
+/-- Every imported module must come from the toolchain or from the project's packages, except the
+research library's, which come from the project's own build. The checker allows importing the
+library only when the project's copy matches the pinned hash, and rebuilds it first. -/
 def locationProblems (env : Environment) (target : Name) : IO (Array String) := do
   let toolchain := (← findSysroot) / "lib" / "lean"
   let packages := (← IO.currentDir) / ".lake" / "packages"
+  let build := (← IO.currentDir) / ".lake" / "build" / "lib" / "lean"
   let mut problems := #[]
   for m in env.header.moduleNames do
     if m == target then continue
     let path ← findOLean m
-    unless isUnder path toolchain || isUnder path packages do
+    let library := m.getRoot == `MathProofLib && isUnder path build
+    unless isUnder path toolchain || isUnder path packages || library do
       problems := problems.push s!"import-location: {m} is loaded from {path}"
   return problems
 
