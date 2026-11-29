@@ -6,7 +6,8 @@ A report counts only if all of these hold, and verify says which failed otherwis
    workflow `.github/workflows/authoritative.yml` in it, to `refs/heads/main`, and to GitHub-hosted
    runners. The repository comes from the person running verify, never from the report.
 2. The report has the IF-judge-report-v0 shape, says it ran sandboxed, and names this checker's pins,
-   this judge's version, and its permitted axioms. Bumping JUDGE_VERSION retires older reports.
+   including the research library hash, this judge's version, and its permitted axioms. Bumping
+   JUDGE_VERSION retires older reports.
 3. Its ledger head is the hash of the local event at its `ledger_seq`. Events after that head are
    not covered by the report.
 4. Each result matches the local check event it names: claim, artifact, target, polarity, and the
@@ -87,6 +88,8 @@ def _shape_problem(report: object) -> str | None:
     pin = pins()
     if report.get("toolchain") != pin["toolchain"] or report.get("mathlib_rev") != pin["mathlib_rev"]:
         return "report pins differ from this checker's"
+    if report.get("research_library") != pin["research_library"]:
+        return "report's research library hash differs from this checker's pin"
     if not isinstance(report.get("ledger_path"), str):
         return "report does not name its ledger"
     if not isinstance(report.get("ledger_genesis"), str) or not _HEX64.fullmatch(report["ledger_genesis"]):

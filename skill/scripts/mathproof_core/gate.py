@@ -125,7 +125,7 @@ def record_check(ledger: Ledger, claim: str, file: str | os.PathLike[str], decl:
         "polarity": polarity,
         "result": result,
         "report_hash": ledger.put_artifact(json.dumps(report, sort_keys=True, ensure_ascii=False).encode("utf-8")),
-        "pins": {key: report.get(key) for key in ("toolchain", "mathlib_rev", "pinned", "checker")},
+        "pins": {key: report.get(key) for key in ("toolchain", "mathlib_rev", "pinned", "checker", "research_library")},
         "tier": "local",
         # Relative to where the check ran, so a committed ledger carries no home directory.
         "project": os.path.relpath(project),

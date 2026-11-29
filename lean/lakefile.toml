@@ -1,6 +1,6 @@
 name = "mathproofskill"
 version = "0.2.0"
-defaultTargets = ["MathProofSkill"]
+defaultTargets = ["MathProofSkill", "MathProofLib"]
 
 [leanOptions]
 autoImplicit = false
@@ -13,3 +13,6 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "MathProofSkill"
+
+[[lean_lib]]
+name = "MathProofLib"

@@ -23,7 +23,9 @@ Skip Lean, and say so with a reason, when the statement depends on objects Mathl
    ```
    This pins Lean and Mathlib to the versions the skill is tested against and downloads the Mathlib cache (several GB, one time). Ask the user before the first download.
 
-Put each formalization in one self-contained file. Start it with `import Mathlib` unless a narrower import is known to suffice. The checker refuses imports other than the real Lean and Mathlib libraries, because an imported local file would not be replayed. It also refuses `prelude` and `module` headers. Direct imports of Batteries or Aesop modules are refused unless `import Mathlib` includes them.
+Put each formalization in one self-contained file. Start it with `import Mathlib` unless a narrower import is known to suffice. The checker refuses imports other than the real Lean and Mathlib libraries and the shared research library `MathProofLib` (below), because an imported local file would not be replayed. It also refuses `prelude` and `module` headers. Direct imports of Batteries or Aesop modules are refused unless `import Mathlib` includes them.
+
+**The research library.** `lean/MathProofLib` holds proved layers that several proofs reuse: the CountSketch layer (`Modular`, Theorem 9 of the Woodruff survey), the BSS barrier (`BSS`, Theorem 50), leverage-score sampling (`LS`, Theorem 17), the frame lemmas (`Frame`), and Lemmas 48 and 49. Import a module of it instead of copying its proofs. The checker allows the import only when the project's copy of the library hashes to `RESEARCH_LIB_HASH` in `lean_check.py`, and its `lakefile.toml` declares the library by name only, with no `lakefile.lean` (which Lake would read instead). Changing a library file means changing that pin, in a reviewed change. A definition the Challenge states at top level, such as `sketch` or `frob`, has a twin in `MathProofLib`: put your own lemmas in a namespace under `MathProofLib`, where the name means the library's twin, and finish the top-level theorem with `exact` on your namespaced one. The two are definitionally equal.
 
 ## 3. Write the statement first, then check fidelity
 
@@ -80,13 +82,14 @@ Rules:
 python3 <skill-dir>/scripts/lean_check.py path/to/File.lean --require <main declaration>
 ```
 
-The checker runs five stages, and all must pass:
+The checker runs these stages, and all must pass:
 
 1. **Source scan:** Lean's own parser (`lean --deps-json`) must report no `prelude` or `module` header and only allow-listed imports, and no forbidden construct may appear outside comments.
-2. **Packages:** each package in `lake-manifest.json` must come from its official repository and be at its recorded commit with no edited files.
-3. **Compile:** the untouched file compiles with no errors, in its own temporary directory.
-4. **Audit:** separate processes do the work. One imports the compiled file with extensions off, so its initializers do not run. Every imported module must load from the toolchain or `.lake/packages` and belong to the real library. Lean's `collectAxioms` must show that every declaration, including internal ones, depends only on the real `propext`, `Classical.choice`, and `Quot.sound`. Each `--require`d declaration must exist.
-5. **Replay:** `leanchecker` re-checks the compiled file with the kernel.
+2. **Library** (only for a file that imports `MathProofLib`): the project's library must match the pin, and `lake build MathProofLib` must succeed, so its compiled files are up to date with the pinned sources.
+3. **Packages:** each package in `lake-manifest.json` must come from its official repository and be at its recorded commit with no edited files.
+4. **Compile:** the untouched file compiles with no errors, in its own temporary directory.
+5. **Audit:** separate processes do the work. One imports the compiled file with extensions off, so its initializers do not run. Every imported module must load from the toolchain or `.lake/packages` and belong to the real library, or be a `MathProofLib` module loaded from the project's own build. Lean's `collectAxioms` must show that every declaration, including internal ones, depends only on the real `propext`, `Classical.choice`, and `Quot.sound`. Each `--require`d declaration must exist.
+6. **Replay:** `leanchecker` re-checks the compiled file with the kernel.
 
 It prints every declaration's elaborated type (and the body of each `Prop`-valued definition) for the fidelity comparison, ignoring notation the file defines. It then prints every definition from the file that a statement depends on, even private ones, followed through other definitions. The file's own definitions print with their implicit arguments shown. Each declaration also gets an `explicit:` line showing every instance and numeric type, because notation can hide them: an inline instance can make `2 + 2 = 5` true, and `1 = 2` holds in `Fin 1`. Read all of that output, including the `explicit:` line; do not rely on the source text alone. `--require` needs at least one required declaration to be a theorem, since a definition alone proves nothing.
 
@@ -121,7 +124,7 @@ A checker pass establishes that Lean's kernel accepted the file's declarations u
 **What it does not defend against.** It is a local check, not adversarially sound:
 
 - Compiling a Lean file runs its code as the user, with no sandbox. That code can rewrite the checker, its driver, or the compiled file. Do not check untrusted Lean files on a machine you care about.
-- Only the checked file is replayed, not its imports. The checker confirms where imported modules load from, that they belong to the real library, and that package sources are unedited, but it cannot tell whether a compiled `.olean` in `.lake/packages` matches those sources. That needs a rebuild, or `lake comparator` in a clean environment.
+- Only the checked file is replayed, not its imports. The checker confirms where imported modules load from, that they belong to the real library, and that package sources are unedited, but it cannot tell whether a compiled `.olean` in `.lake/packages` matches those sources. That needs a rebuild, or `lake comparator` in a clean environment. The same holds for `MathProofLib`'s compiled files in `.lake/build`. A `sorry` or a non-standard axiom anywhere in the library still fails the check, since axioms are collected through imports. The authoritative judge copies the library from its own checkout, checks the pin, and the comparator builds it from source in its sandbox.
 - A definition's body and the `explicit:` line are printed so you can read them. The checker does not judge whether a local or inline instance is reasonable, so a misleading statement can still pass if nobody reads that output.
 - Some harmless files fail anyway: a file that prints text resembling a Lean error, the identifier `admit`, or a project with a custom `packagesDir`. These errors are on the safe side, so they remain for now.
 - The audit and replay tools come from the same toolchain as the compiler, and a modified project or toolchain would not be detected.

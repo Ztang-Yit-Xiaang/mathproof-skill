@@ -6,13 +6,16 @@ A file PASSES only if every stage passes:
 1. source scan: Lean's own parser reports no `prelude` or `module` header and only allow-listed
    imports, and no kernel-bypassing or trust-expanding construct appears outside comments (`sorry`,
    `axiom`, `debug.skipKernelTC`, `@[implemented_by]`, `@[extern]`, `unsafe`);
-2. packages: each package in the project's manifest is at its recorded commit, with no edited files;
-3. compile: the untouched file elaborates with no errors, in its own temporary directory;
-4. audit: in a separate process (lean_audit.lean), every imported module comes from the toolchain or
-   a package and belongs to a real library, every declaration depends only on the standard axioms
+2. library, only for a file that imports the research library `MathProofLib`: the project's copy of
+   its sources hashes to RESEARCH_LIB_HASH, its lakefile declares it plainly, and it builds;
+3. packages: each package in the project's manifest is at its recorded commit, with no edited files;
+4. compile: the untouched file elaborates with no errors, in its own temporary directory;
+5. audit: in a separate process (lean_audit.lean), every imported module comes from the toolchain or
+   a package (or, for the research library, the project's build) and belongs to a real library, every
+   declaration depends only on the standard axioms
    `propext`, `Classical.choice`, and `Quot.sound`, the real ones from core Lean, and every
    `--require`d declaration exists;
-5. replay: the toolchain's `leanchecker` re-checks the compiled file with the kernel.
+6. replay: the toolchain's `leanchecker` re-checks the compiled file with the kernel.
 
 Declarations come only from the audit stage. Nothing the file prints while compiling can add one.
 
@@ -55,7 +58,7 @@ from pathlib import Path
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 # Version of the check report and stages (IF-check-report-v2).
-CHECKER_VERSION = "2.5"
+CHECKER_VERSION = "2.6"
 
 # First filter on imports, by name, before compiling: the Lean toolchain's own libraries, Mathlib,
 # and Mathlib's dependencies. Imported files are never replayed, so one could hide a bypass. The
@@ -91,6 +94,16 @@ DEFAULT_PROJECT = Path.home() / ".mathproof" / "lean"
 # Kept in sync with lean/lean-toolchain and lean/lakefile.toml in the repository.
 LEAN_TOOLCHAIN = "leanprover/lean4:v4.35.0"
 MATHLIB_REV = "v4.35.0"
+
+# The shared research library (S2.1.T12, lean/MathProofLib). It is the one import allowed beyond the
+# toolchain's libraries and Mathlib's, and only from a project whose copy of its sources hashes to
+# this pin (`library_hash`). Changing a library file means changing the pin, and the authoritative
+# judge installs the library only at this pin.
+RESEARCH_LIB = "MathProofLib"
+RESEARCH_LIB_HASH = "d06e91ba449ac3a538b97904025458bc63846ac508141de8b38698f46b9ec589"
+# The only lakefile.toml keys a project using the library may have, and the only Lean options.
+LAKEFILE_KEYS = {"name", "version", "defaultTargets", "leanOptions", "require", "lean_lib"}
+LEAN_OPTIONS = {"autoImplicit", "relaxedAutoImplicit"}
 
 FORBIDDEN_SOURCE = [
     (re.compile(r"\bsorry\b"), "`sorry`"),
@@ -204,7 +217,7 @@ def parsed_header(file: Path, project: Path, deadline: float) -> dict | None:
         return None
 
 
-def header_problems(header: dict) -> list[str]:
+def header_problems(header: dict, library: bool = False) -> list[str]:
     problems: list[str] = []
     if header["isModule"]:
         problems.append("header-not-allowed: module")
@@ -212,14 +225,95 @@ def header_problems(header: dict) -> list[str]:
     if not any(i["module"] == "Init" and i["isMeta"] for i in header["imports"]):
         problems.append("header-not-allowed: prelude")
     for module in dict.fromkeys(i["module"] for i in header["imports"]):
-        if not import_allowed(module):
-            problems.append(f"import-not-allowed: {module}")
+        if not import_allowed(module, library):
+            problems.append(f"import-not-allowed: {module}" + (
+                f" (the project's {RESEARCH_LIB} is missing or does not match the pinned hash)"
+                if module.split(".")[0] == RESEARCH_LIB else ""))
     return problems
 
 
-def import_allowed(module: str) -> bool:
-    return (re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", module) is not None
-            and module.split(".")[0] in ALLOWED_IMPORT_ROOTS)
+def import_allowed(module: str, library: bool = False) -> bool:
+    """Whether `module` may be imported. The research library only when `library`: the project's
+    copy of it matches the pin."""
+    if re.fullmatch(r"[A-Za-z_]\w*(\.[A-Za-z_]\w*)*", module) is None:
+        return False
+    root = module.split(".")[0]
+    return root in ALLOWED_IMPORT_ROOTS or (library and root == RESEARCH_LIB)
+
+
+def imports_library(header: dict) -> bool:
+    return any(i["module"].split(".")[0] == RESEARCH_LIB for i in header["imports"])
+
+
+def library_files(project: Path) -> list[Path] | None:
+    """The research library's source files in `project`, or None if it has no library root file."""
+    root = project / f"{RESEARCH_LIB}.lean"
+    directory = project / RESEARCH_LIB
+    # A symlinked root or directory could point elsewhere after it is hashed.
+    if root.is_symlink() or not root.is_file() or directory.is_symlink():
+        return None
+    try:
+        return [root] + (sorted(p for p in directory.rglob("*") if p.is_file() or p.is_symlink())
+                         if directory.is_dir() else [])
+    except OSError:
+        return None
+
+
+def library_hash(project: Path) -> str | None:
+    """The hash of the research library's sources: SHA-256 over one line per file, in path order,
+    of its path relative to the project and the SHA-256 of its bytes. Every file under the library
+    directory counts, not only `.lean` files, so nothing can be added beside the pinned sources."""
+    files = library_files(project)
+    if files is None:
+        return None
+    lines = []
+    for path in files:
+        if path.is_symlink() or not path.is_file():
+            return None
+        try:
+            lines.append(f"{path.relative_to(project).as_posix()}\0{sha256(path)}\n")
+        except OSError:
+            return None
+    return hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+
+
+def library_problems(project: Path) -> list[str]:
+    """Why the project's research library cannot be used; empty when it matches the pin.
+
+    Like `package_problems`, this sees the sources and the lakefile, not the compiled .olean files
+    in `.lake/build`. The checker rebuilds the library before compiling, so Lake brings those up to
+    date with the sources, but an agent could still forge them. The authoritative judge builds the
+    library from its own checkout, inside the comparator's sandbox."""
+    digest = library_hash(project)
+    if digest is None:
+        return [f"library-missing: the project has no {RESEARCH_LIB}.lean, or a library file or its directory "
+                "is a symlink or cannot be read"]
+    if digest != RESEARCH_LIB_HASH:
+        return [f"library-not-pinned: the project's {RESEARCH_LIB} hashes to {digest}, the pin is {RESEARCH_LIB_HASH}"]
+    lakefile = project / "lakefile.toml"
+    # Lake prefers lakefile.lean when both exist, so a lakefile.lean would decide the build unread.
+    if (project / "lakefile.lean").exists() or (project / "lakefile.lean").is_symlink():
+        return ["library-not-verifiable: the project has a lakefile.lean, which Lake reads instead of lakefile.toml"]
+    if lakefile.is_symlink() or not lakefile.is_file():
+        return [f"library-not-verifiable: the project has no lakefile.toml declaring {RESEARCH_LIB}"]
+    try:
+        import tomllib
+        config = tomllib.loads(lakefile.read_text(encoding="utf-8"))
+    except (ImportError, OSError, ValueError):
+        return ["library-not-verifiable: lakefile.toml could not be read"]
+    libs = config.get("lean_lib", [])
+    entries = [lib for lib in libs if isinstance(lib, dict) and lib.get("name") == RESEARCH_LIB] \
+        if isinstance(libs, list) else []
+    options = config.get("leanOptions", {})
+    # Any other key could change how Lake builds the library: srcDir, roots or globs, on this or any
+    # other lean_lib, could build its modules from other files, and moreLeanArgs or an option such as
+    # debug.skipKernelTC could skip the kernel.
+    if (len(entries) != 1 or not isinstance(libs, list)
+            or any(not isinstance(lib, dict) or set(lib) != {"name"} for lib in libs) or set(config) - LAKEFILE_KEYS
+            or not isinstance(options, dict) or any(k not in LEAN_OPTIONS or v is not False for k, v in options.items())):
+        return [f"library-not-verifiable: lakefile.toml must declare {RESEARCH_LIB} once, by name only, "
+                f"and use only the keys {', '.join(sorted(LAKEFILE_KEYS))}"]
+    return []
 
 
 def sha256(path: Path) -> str:
@@ -298,7 +392,7 @@ def run_stage(cmd: list[str], cwd: Path, deadline: float, **kwargs) -> tuple[sub
             round(time.monotonic() - start, 1))
 
 
-def audit_problems(audit: dict, required: list[str]) -> tuple[list[dict], list[str]]:
+def audit_problems(audit: dict, required: list[str], library: bool = False) -> tuple[list[dict], list[str]]:
     """Turn the audit driver's reports into the report's declarations and problems."""
     problems: list[str] = list(audit["import_problems"])
 
@@ -308,7 +402,7 @@ def audit_problems(audit: dict, required: list[str]) -> tuple[list[dict], list[s
     if "Init" not in audit["imports"]:
         problems.append("header-not-allowed: prelude (compiled file does not import Init)")
     for module in audit["imports"]:
-        if not import_allowed(module):
+        if not import_allowed(module, library):
             problems.append(f"import-not-allowed: {module}")
     for name in audit["core_mismatches"]:
         problems.append(f"axiom `{name}` is not the one from core Lean")
@@ -367,6 +461,7 @@ def check(file: Path, project: Path, required: list[str], timeout: int) -> dict:
     toolchain, mathlib_rev = project_pins(project)
     stages: dict = {"source_scan": {"status": "not run"},
                     "packages": {"status": "not run", "seconds": 0.0, "checked": []},
+                    "library": {"status": "not used", "seconds": 0.0},
                     "compile": {"status": "not run", "seconds": 0.0, "sandboxed": False},
                     "audit": {"status": "not run", "seconds": 0.0},
                     "replay": {"status": "not run", "seconds": 0.0}}
@@ -376,7 +471,12 @@ def check(file: Path, project: Path, required: list[str], timeout: int) -> dict:
     if header is None:
         return environment_report(file, "Lean could not report the file's header (`lean --deps-json`)",
                                   toolchain, mathlib_rev, stages)
-    refused = header_problems(header)
+    # The research library, only if the file imports it: its sources must match the pin.
+    uses_library = imports_library(header)
+    unusable = library_problems(project) if uses_library else []
+    library = uses_library and not unusable
+    problems += unusable
+    refused = header_problems(header, library)
     problems += refused
     for pattern, label in FORBIDDEN_SOURCE:
         for m in pattern.finditer(code):
@@ -392,8 +492,23 @@ def check(file: Path, project: Path, required: list[str], timeout: int) -> dict:
         if message not in problems:
             problems.append(message)
 
+    # Bring the library's .olean files up to date with its pinned sources before anything imports it.
+    library_failed = False
+    if library and not refused:
+        proc, seconds = run_stage(["lake", "build", RESEARCH_LIB], project, deadline)
+        stages["library"]["seconds"] = seconds
+        if proc is None:
+            timed_out("library")
+            library_failed = True
+        elif proc.returncode != 0:
+            stages["library"]["status"] = "fail"
+            problems.append(f"{RESEARCH_LIB} did not build: " + (proc.stdout + proc.stderr).strip()[-1000:])
+            library_failed = True
+        else:
+            stages["library"]["status"] = "pass"
+
     # A refused header is not compiled: `import` and `prelude` decide what code runs at all.
-    if not refused:
+    if not refused and not library_failed:
         start = time.monotonic()
         found, checked = package_problems(project, deadline)
         problems += found
@@ -457,15 +572,16 @@ def check(file: Path, project: Path, required: list[str], timeout: int) -> dict:
                 statements, seconds = (audit_step(["statements", str(olean), str(statements_out)], statements_out, seconds)
                                        if axioms is not None else (None, seconds))
                 if statements is not None:
-                    others = [m for m in axioms["imports"] if m not in TRUSTED_ROOTS]
+                    others = [m for m in axioms["imports"] if m not in TRUSTED_ROOTS and m != RESEARCH_LIB]
                     reach: object = []
                     if others:
-                        reach, seconds = audit_step(["reachable", str(reach_out), ",".join(TRUSTED_ROOTS), *others],
+                        roots = TRUSTED_ROOTS + ((RESEARCH_LIB,) if library else ())
+                        reach, seconds = audit_step(["reachable", str(reach_out), ",".join(roots), *others],
                                                     reach_out, seconds)
                     if reach is not None:
                         audit = {**axioms, **statements, "import_problems": axioms["import_problems"] + reach}
                         statement_context = audit["statement_context"]
-                        decls, found = audit_problems(audit, required)
+                        decls, found = audit_problems(audit, required, library)
                         problems += found
                         stages["audit"]["status"] = "fail" if found else "pass"
                 stages["audit"]["seconds"] = round(seconds, 1)
@@ -493,6 +609,8 @@ def check(file: Path, project: Path, required: list[str], timeout: int) -> dict:
                         stages["replay"]["status"] = "pass"
 
     report = base_report(file, toolchain, mathlib_rev, stages)
+    if library:
+        report["research_library"] = RESEARCH_LIB_HASH
     report.update(status="PASS" if not problems else "FAIL", problems=problems, declarations=decls,
                   statement_context=statement_context, lean_output=lean_output)
     if environment_error:
@@ -517,6 +635,7 @@ def base_report(file: Path, toolchain: str | None, mathlib_rev: str | None, stag
         "mathlib_rev": mathlib_rev,
         "pinned": toolchain == LEAN_TOOLCHAIN and mathlib_rev == MATHLIB_REV,
         "tier": "local",
+        "research_library": None,
         "stages": stages,
     }
 
