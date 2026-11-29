@@ -48,13 +48,16 @@ from . import statement as statements
 
 FORMAT = "IF-judge-report-v0"
 # Bump on any change to how the judge or its workflow decides, so older reports stop counting.
-JUDGE_VERSION = 3
+JUDGE_VERSION = 4
 CASE_FORMAT = "IF-judge-case-v0"
 CHALLENGES_FILE = "challenges.json"
 PERMITTED_AXIOMS = ["propext", "Quot.sound", "Classical.choice"]
 MATHLIB_GIT_URL = "https://github.com/leanprover-community/mathlib4.git"
 TIMEOUT_SECONDS = 40 * 60
 CHECKER = Path(__file__).resolve().parents[1] / "lean_check.py"
+# The research library's sources in this checkout (S2.1.T12), installed into every judge project.
+LIBRARY_SOURCE = Path(__file__).resolve().parents[3] / "lean"
+LIBRARY = "MathProofLib"
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _DECL = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*")
 _JOB_FIELDS = ("seq", "claim", "artifact", "target_decl", "polarity", "challenge_hash")
@@ -74,11 +77,43 @@ class JudgeError(Exception):
 
 
 def pins() -> dict:
-    """The toolchain and Mathlib revision, read from the checker so there is one source."""
+    """The toolchain, Mathlib revision and research library hash, read from the checker so there is
+    one source."""
     text = CHECKER.read_text(encoding="utf-8")
     toolchain = re.search(r'^LEAN_TOOLCHAIN = "([^"]+)"', text, re.M).group(1)
     mathlib = re.search(r'^MATHLIB_REV = "([^"]+)"', text, re.M).group(1)
-    return {"toolchain": toolchain, "mathlib_rev": mathlib}
+    library = re.search(r'^RESEARCH_LIB_HASH = "([0-9a-f]{64})"', text, re.M).group(1)
+    return {"toolchain": toolchain, "mathlib_rev": mathlib, "research_library": library}
+
+
+def _checker():
+    """The checker module, loaded from its file, for its library hash."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mathproof_lean_check", CHECKER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def install_library(root: Path, source: Path = LIBRARY_SOURCE) -> str:
+    """Copy the research library from this checkout into the judge project, and return its hash.
+
+    It runs before any untrusted file exists. A copy that does not hash to the pin stops the judge:
+    a proof checked against a different library would not mean what the pin says."""
+    checker = _checker()
+    files = checker.library_files(source)
+    if files is None:
+        raise JudgeError(f"the research library is missing from {source}")
+    for path in files:
+        if path.is_symlink() or not path.is_file():
+            raise JudgeError(f"the research library file {path} is not a regular file")
+        target = root / path.relative_to(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    digest = checker.library_hash(root)
+    if digest != pins()["research_library"]:
+        raise JudgeError(f"the research library hashes to {digest}, not the pinned {pins()['research_library']}")
+    return digest
 
 
 def load_challenges(ledger: Ledger, notes: list[str] | None = None) -> dict:
@@ -197,7 +232,8 @@ def plan(ledger_dir: str | Path) -> dict:
 def lakefile(mathlib_rev: str) -> str:
     return ('name = "judge"\n\n[[require]]\nname = "mathlib"\n'
             f'git = "{MATHLIB_GIT_URL}"\nrev = "{mathlib_rev}"\n\n'
-            '[[lean_lib]]\nname = "Challenge"\n\n[[lean_lib]]\nname = "Solution"\n')
+            '[[lean_lib]]\nname = "Challenge"\n\n[[lean_lib]]\nname = "Solution"\n\n'
+            f'[[lean_lib]]\nname = "{LIBRARY}"\n')
 
 
 SANDBOX_STEP_EXIT = 10
@@ -280,6 +316,7 @@ def prepare_project(root: Path, runner: Runner = run) -> None:
     root.mkdir(parents=True, exist_ok=False)
     (root / "lean-toolchain").write_text(pin["toolchain"] + "\n", encoding="utf-8")
     (root / "lakefile.toml").write_text(lakefile(pin["mathlib_rev"]), encoding="utf-8")
+    install_library(root)
     for cmd in (["lake", "update"], ["lake", "exe", "cache", "get"]):
         outcome = runner(cmd, root, 1800)
         if outcome["rc"] != 0:

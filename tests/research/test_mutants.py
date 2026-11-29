@@ -18,7 +18,8 @@ from _paths import ROOT
 
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_gate_logic", "test_report", "test_replay_stub",
-          "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet"]
+          "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
+          "test_research_library"]
 
 MUTANTS = {
     "status.py": [
@@ -198,6 +199,12 @@ MUTANTS = {
         ("if entries != [path] or not stat.S_ISREG(path.lstat().st_mode):", "if not path.exists():"),
         ("if entries != [path] or not stat.S_ISREG(path.lstat().st_mode):", "if not stat.S_ISREG(path.lstat().st_mode):"),
         ("if entries != [path] or not stat.S_ISREG(path.lstat().st_mode):", "if entries != [path]:"),
+        # S2.1.T12: the judge project gets no library
+        ('    install_library(root)\n', ''),
+        # S2.1.T12: a library that does not match the pin is installed anyway
+        ('    if digest != pins()["research_library"]:\n        raise', '    if False:\n        raise'),
+        # S2.1.T12: the judge's lakefile does not declare the library
+        ("            f'[[lean_lib]]\\nname = \"{LIBRARY}\"\\n')", "            '')"),
     ],
     "signature.py": [
         ('if event["kind"] == "statement_frozen" and _context(events[:seq + 1], claim)[1] != event["data"]["artifact"]:', "if False:"),
@@ -291,6 +298,8 @@ MUTANTS = {
         ("if len(ids) >= RUN_LIMIT", "if False"),
         ('if not isinstance(report.get("ledger_path"), str):', "if False:"),
         ("path.write_bytes(content)", 'path.write_bytes(b"{}")'),
+        # S2.1.T12: verify accepts a report from another library
+        ('    if report.get("research_library") != pin["research_library"]:', '    if False:'),
     ],
     "cli.py": [
         ('if difference["kind"] in ("anchor", "no-anchor"):', "if False:"),
@@ -330,13 +339,37 @@ MUTANTS = {
         ('justification, and find the first step that does not follow.", "", APPROVAL_CEILING, ""]',
          'justification, and find the first step that does not follow.", ""]'),
     ],
+    # The checker lives beside the package, not in it.
+    "../lean_check.py": [
+        # S2.1.T12: the library is importable without the pin
+        ('or (library and root == RESEARCH_LIB)', 'or root == RESEARCH_LIB'),
+        # S2.1.T12: only .lean files count toward the hash
+        ('directory.rglob("*") if p.is_file()', 'directory.rglob("*.lean") if p.is_file()'),
+        # S2.1.T12: a symlinked library file is hashed through
+        ('        if path.is_symlink() or not path.is_file():\n            return None', '        if False:\n            return None'),
+        # S2.1.T12: srcDir and other keys on a lean_lib are allowed
+        ('or any(not isinstance(lib, dict) or set(lib) != {"name"} for lib in libs)', 'or False'),
+        # S2.1.T12: package-level keys such as moreLeanArgs are allowed
+        ('or set(config) - LAKEFILE_KEYS', ''),
+        # S2.1.T12: a Lean option may be set to anything
+        ('any(k not in LEAN_OPTIONS or v is not False for k, v in options.items())', 'False'),
+        # S2.1.T12: a lakefile.lean beside the checked lakefile.toml is allowed
+        ('    if (project / "lakefile.lean").exists() or (project / "lakefile.lean").is_symlink():', '    if False:'),
+        # S2.1.T12: a symlinked library directory is hashed through
+        ('if root.is_symlink() or not root.is_file() or directory.is_symlink():', 'if not root.is_file():'),
+        # S2.1.T12: the library may be declared more than once
+        ('if (len(entries) != 1 or not isinstance(libs, list)', 'if (not isinstance(libs, list)'),
+    ],
 }
 
 def run_mutant(item):
     filename, old, new = item
     with tempfile.TemporaryDirectory() as d:
-        copy = Path(d, "scripts")
+        # The same layout as the repository, so the judge finds the research library at ../../lean.
+        copy = Path(d, "skill", "scripts")
         shutil.copytree(ROOT / "skill" / "scripts", copy, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(ROOT / "lean" / "MathProofLib", Path(d, "lean", "MathProofLib"))
+        shutil.copyfile(ROOT / "lean" / "MathProofLib.lean", Path(d, "lean", "MathProofLib.lean"))
         path = copy / "mathproof_core" / filename
         text = path.read_text(encoding="utf-8")
         if text.count(old) != 1:
