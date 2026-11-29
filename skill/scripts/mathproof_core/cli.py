@@ -14,6 +14,7 @@ from .experiments import record_experiment, rerun_experiment, run_experiment
 from .authority import load_authoritative
 from .gate import EnvironmentFailure, record_check
 from .ledger import Ledger
+from .lean_try import try_file
 from .judge import JudgeError, assemble, judge_case, plan, register_challenge, sandbox_works
 from .replay import verify_investigation
 from .packet import render_packet
@@ -122,6 +123,25 @@ def _cmd_status(args: argparse.Namespace) -> int:
     ledger = _require_initialized_ledger(args.dir)
     print(json.dumps(derive_status(ledger.read(), args.claim, {}), ensure_ascii=False, indent=2))
     return 0
+
+
+def _cmd_lean_try(args: argparse.Namespace) -> int:
+    report = try_file(args.file, args.project, args.timeout)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        if report["environment_error"]:
+            print(f"could not run: {report['environment_error']}")
+        for message in report["errors"] + report["warnings"]:
+            print(f"{message['file']}:{message['line']}:{message['column']}: "
+                  f"{message['severity']}: {message['message']}")
+        for goal in report["goals"]:
+            print(f"{goal['file']}:{goal['line']}:{goal['column']}: goal:\n{goal['goal']}")
+        if not report["environment_error"] and not report["errors"] and not report["goals"]:
+            print("No errors or remaining goals.")
+    if report["environment_error"]:
+        return 2
+    return 1 if report["errors"] or report["goals"] else 0
 
 
 def _cmd_report(args: argparse.Namespace) -> int:
@@ -411,6 +431,17 @@ def _cmd_experiment_rerun(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mathproof", description="Mathproof records CLI.")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    lean = subparsers.add_parser("lean", help="Lean proof feedback without recording a check.")
+    lean_sub = lean.add_subparsers(dest="lean_command", required=True)
+    lean_try = lean_sub.add_parser(
+        "try", help="Report errors and remaining goals in a Lean file.",
+        description="Try a Lean file. Exit: 0 clean, 1 errors or goals, 2 could not run.")
+    lean_try.add_argument("file", metavar="FILE", help="Lean file.")
+    lean_try.add_argument("--project", metavar="DIR", help="Lean project to run in.")
+    lean_try.add_argument("--timeout", type=float, default=300, metavar="S", help="Timeout in seconds.")
+    lean_try.add_argument("--json", action="store_true", help="Print a JSON report.")
+    lean_try.set_defaults(handler=_cmd_lean_try)
 
     # init DIR
     init_parser = subparsers.add_parser("init", help="Initialize a new ledger directory.")

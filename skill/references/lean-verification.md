@@ -58,6 +58,8 @@ Classify the formalization:
 
 ## 4. Prove
 
+For goal feedback while writing a proof, use the goal tools from `lean-lsp-mcp` if the host provides them; otherwise run `mathproof lean try FILE --project DIR` (add `--json` for structured errors and `sorry` goals). Both are iteration tools: neither affects a claim's status or records a check. Only `mathproof check` records verification evidence.
+
 Iterate with fast, single-file compilation:
 
 ```bash
