@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Sequence
 
 from .agent_runner import RunnerError, start as start_agent
+from .budget import BudgetExhausted, refuse_if_exhausted, set_budget, state as budget_state, stop as stop_budget
 from .events import validate_event
 from .experiments import record_experiment, rerun_experiment, run_experiment
 from .authority import load_authoritative
@@ -34,7 +35,7 @@ GATED_KINDS = frozenset({
 })
 
 # Kinds with their own route: creation, recovery, and runner-written records.
-RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run"})
+RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run", "budget"})
 
 
 def _actor() -> dict[str, str]:
@@ -109,6 +110,7 @@ def _cmd_artifact_add(args: argparse.Namespace) -> int:
 
 def _cmd_check(args: argparse.Namespace) -> int:
     ledger = _require_initialized_ledger(args.dir)
+    refuse_if_exhausted(ledger)
     try:
         event = record_check(ledger, args.claim, args.file, args.decl, args.polarity, args.project)
     except (EnvironmentFailure, OSError) as error:
@@ -408,8 +410,36 @@ def _cmd_agent_run(args: argparse.Namespace) -> int:
     return 0 if record["outcome"] == "completed" else 1
 
 
+def _cmd_budget_set(args: argparse.Namespace) -> int:
+    set_budget(_require_initialized_ledger(args.dir), args.attempts, args.wall_seconds,
+               args.stop_after_no_progress, args.progress_metric)
+    return 0
+
+
+def _cmd_budget_show(args: argparse.Namespace) -> int:
+    snapshot = budget_state(_require_initialized_ledger(args.dir))
+    if args.json:
+        print(json.dumps(snapshot, ensure_ascii=False, indent=2))
+    else:
+        print(f"Budget ({snapshot['enforced']}): {json.dumps(snapshot, ensure_ascii=False)}")
+    return 0
+
+
+def _cmd_budget_stop(args: argparse.Namespace) -> int:
+    result = stop_budget(_require_initialized_ledger(args.dir), args.reason)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"Stopped {len(result['claims'])} claims; early: {result['early']}")
+        for items in result["open_items"].values():
+            for item in items:
+                print(_line(item))
+    return 0
+
+
 def _cmd_experiment_run(args: argparse.Namespace) -> int:
     ledger = _require_initialized_ledger(args.dir)
+    refuse_if_exhausted(ledger)
     try:
         params = json.loads(args.params)
     except Exception as exc:
@@ -522,7 +552,7 @@ def build_parser() -> argparse.ArgumentParser:
     # check
     check = subparsers.add_parser(
         "check", help="Run the Lean checker on a file and record the result.",
-        description="Run the Lean checker on a file and record the result. Exit: 0 pass, 1 fail, 2 could not run.")
+        description="Run the Lean checker on a file and record the result. Exit: 0 pass, 1 fail, 2 could not run, 3 budget exhausted.")
     check.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
     check.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
     check.add_argument("--decl", required=True, metavar="NAME", help="Exact full name of the theorem.")
@@ -635,6 +665,26 @@ def build_parser() -> argparse.ArgumentParser:
     agent_run.add_argument("--json", action="store_true", help="Print the run record as JSON.")
     agent_run.set_defaults(handler=_cmd_agent_run)
 
+    # budget set | show | stop
+    budget_parser = subparsers.add_parser("budget", help="Set, inspect, or stop an investigation budget.")
+    budget_sub = budget_parser.add_subparsers(dest="budget_command", required=True)
+    budget_set = budget_sub.add_parser("set", help="Record the investigation's budget.")
+    budget_set.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    budget_set.add_argument("--attempts", required=True, type=int, metavar="N")
+    budget_set.add_argument("--wall-seconds", type=float, metavar="S")
+    budget_set.add_argument("--stop-after-no-progress", type=int, metavar="K")
+    budget_set.add_argument("--progress-metric", default="a new passing check", metavar="TEXT")
+    budget_set.set_defaults(handler=_cmd_budget_set)
+    budget_show = budget_sub.add_parser("show", help="Show usage and the enforcement label.")
+    budget_show.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    budget_show.add_argument("--json", action="store_true", help="Print the budget state as JSON.")
+    budget_show.set_defaults(handler=_cmd_budget_show)
+    budget_stop = budget_sub.add_parser("stop", help="Record a stop on every open claim.")
+    budget_stop.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    budget_stop.add_argument("--reason", required=True, metavar="R")
+    budget_stop.add_argument("--json", action="store_true", help="Print the stop summary as JSON.")
+    budget_stop.set_defaults(handler=_cmd_budget_stop)
+
     # experiment ...
     experiment_parser = subparsers.add_parser("experiment", help="Run and re-run experiments.")
     experiment_sub = experiment_parser.add_subparsers(dest="experiment_command", required=True)
@@ -674,5 +724,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if isinstance(code, int):
             return code
         return _fail(str(code))
+    except BudgetExhausted as exc:
+        _fail(str(exc))
+        return 3
     except Exception as exc:
         return _fail(str(exc))

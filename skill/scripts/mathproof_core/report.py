@@ -129,6 +129,8 @@ def render_report(ledger: Ledger, claim: str, env: dict | None = None) -> str:
     open_items = [item for stop in data_of("budget_stop") for item in stop["open_items"]]
     lines += ["## Open items", ""]
     lines += [f"- {_text(item)}" for item in open_items + status["warnings"]] or ["None recorded."]
+    if any(stop.get("early") is True for stop in data_of("budget_stop")):
+        lines.append("- Early stop: budget was left and the last attempt made progress.")
     if status["ignored_events"]:
         lines.append(f"- {status['ignored_events']} invalid events were ignored.")
     command = _clean(f"python3 {shlex.quote(str(_SCRIPT))} verify {shlex.quote(str(ledger.directory))}").replace("\n", "\\n")
