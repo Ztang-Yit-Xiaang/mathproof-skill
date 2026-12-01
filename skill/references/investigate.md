@@ -100,6 +100,10 @@ python3 scripts/mathproof.py experiment rerun --dir <dir> --seq <event seq>
 
 `run` records the code, seed, parameters, an environment fingerprint, and a hash of the results, whatever the outcome (`completed`, `timeout`, or `error`). Nothing is made up when the program fails or R is missing. `rerun` runs the stored code again and exits 0 only when the outcome and results match. Experiments aren't sandboxed, and the memory limit can't be enforced on macOS; each record says so. Put an `renv.lock` next to an R file to pin its packages.
 
+## Fresh contexts
+
+To have a proof audited or challenged by an agent that did not write it, start that agent with `agent run --dir <dir> --role <role> --prompt-file <file> [--tools Read,Grep] [--model M] [--claim <id>]`. It runs `claude -p` in a new empty directory with no settings, MCP servers, saved session, or tools beyond those listed. The runner, not the agent, picks a new context id, passes it to the agent as `MATHPROOF_CONTEXT_ID`, and records an `agent_run` event with the context id, model, prompt hash, and the agent's output stored as an artifact. That record shows which process ran, not who may be trusted, so it carries no status, and it cannot be added by hand. Exit 0 means the agent finished, 1 that it failed or timed out (still recorded), and 2 that it could not start (nothing recorded).
+
 ## Other records
 
 Add these with `event add --dir <dir> --claim <id> --kind <kind> --data '<json>'`. Store a file first with `artifact add --dir <dir> <file>`, which prints the hash these records need:

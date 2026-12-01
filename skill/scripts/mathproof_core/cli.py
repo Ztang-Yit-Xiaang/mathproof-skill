@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from .agent_runner import RunnerError, start as start_agent
 from .events import validate_event
 from .experiments import record_experiment, rerun_experiment, run_experiment
 from .authority import load_authoritative
@@ -31,8 +32,8 @@ GATED_KINDS = frozenset({
     "signature",
 })
 
-# Kinds with their own route: a claim's statement is set once, and recovery is the ledger's job.
-RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery"})
+# Kinds with their own route: creation, recovery, and runner-written records.
+RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run"})
 
 
 def _actor() -> dict[str, str]:
@@ -78,7 +79,7 @@ def _cmd_event_add(args: argparse.Namespace) -> int:
             f"event kind '{args.kind}' cannot be added by hand; only verification gates may record it"
         )
     if args.kind in RESERVED_KINDS:
-        return _fail(f"event kind '{args.kind}' cannot be added here; use `claim add` for a new claim")
+        return _fail(f"event kind '{args.kind}' cannot be added here; use its dedicated command")
     ledger = _require_initialized_ledger(args.dir)
     if args.claim is not None and not any(
             e.get("kind") == "claim_created" and e.get("claim") == args.claim for e in ledger.read()):
@@ -367,6 +368,26 @@ def _cmd_judge_assemble(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_agent_run(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    try:
+        prompt = Path(args.prompt_file).read_text(encoding="utf-8") if args.prompt_file else args.prompt
+    except (OSError, UnicodeDecodeError) as error:
+        _fail(f"cannot read prompt file: {error}")
+        return 2
+    try:
+        record = start_agent(ledger, prompt, args.role, tools=tuple(filter(None, args.tools.split(","))),
+                             adapter=args.adapter, model=args.model, claim=args.claim, timeout=args.timeout)
+    except RunnerError as error:
+        _fail(str(error))
+        return 2
+    if args.json:
+        print(json.dumps(record, ensure_ascii=False, indent=2))
+    else:
+        print(f"{record['context_id']}: {record['outcome']} in {record['seconds']}s")
+    return 0 if record["outcome"] == "completed" else 1
+
+
 def _cmd_experiment_run(args: argparse.Namespace) -> int:
     ledger = _require_initialized_ledger(args.dir)
     try:
@@ -565,6 +586,23 @@ def build_parser() -> argparse.ArgumentParser:
     judge_assemble.add_argument("--cases", required=True, metavar="DIR", help="Directory of case-N.json files.")
     judge_assemble.add_argument("--out", required=True, metavar="FILE", help="Where to write the report.")
     judge_assemble.set_defaults(handler=_cmd_judge_assemble)
+
+    # agent run
+    agent_parser = subparsers.add_parser("agent", help="Run agents in fresh contexts.")
+    agent_sub = agent_parser.add_subparsers(dest="agent_command", required=True)
+    agent_run = agent_sub.add_parser("run", help="Run an agent and record its session without status authority.")
+    agent_run.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    agent_run.add_argument("--role", required=True, metavar="R", help="Agent role.")
+    prompt = agent_run.add_mutually_exclusive_group(required=True)
+    prompt.add_argument("--prompt", metavar="TEXT", help="Prompt text.")
+    prompt.add_argument("--prompt-file", metavar="FILE", help="UTF-8 prompt file.")
+    agent_run.add_argument("--tools", default="", metavar="LIST", help="Comma-separated tool names.")
+    agent_run.add_argument("--model", metavar="M", help="Requested model.")
+    agent_run.add_argument("--adapter", default="claude", metavar="NAME", help="Agent CLI adapter.")
+    agent_run.add_argument("--claim", metavar="C", help="Optional claim identifier.")
+    agent_run.add_argument("--timeout", type=float, default=600, metavar="S", help="Timeout in seconds.")
+    agent_run.add_argument("--json", action="store_true", help="Print the run record as JSON.")
+    agent_run.set_defaults(handler=_cmd_agent_run)
 
     # experiment ...
     experiment_parser = subparsers.add_parser("experiment", help="Run and re-run experiments.")
