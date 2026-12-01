@@ -106,6 +106,8 @@ To have a proof audited or challenged by an agent that did not write it, start t
 
 ## Other records
 
+Set an investigation budget with `budget set --dir <dir> --attempts N`, optionally adding `--wall-seconds S`, `--stop-after-no-progress K`, and `--progress-metric TEXT`; the latest budget counts. `budget show --dir <dir> [--json]` labels enforcement `runner` when agent runs are recorded, counting their attempts and seconds, or `advisory` otherwise, counting checks and elapsed time since the first budget. Any new passing check counts as progress. Exhaustion refuses the next agent run, `check`, or `experiment run` with exit 3. `budget stop --dir <dir> --reason R [--json]` records unresolved items on each open claim; a stop with budget left and progress in the last attempt is flagged as early in the report. Stopping a search does not refute the claim.
+
 Add these with `event add --dir <dir> --claim <id> --kind <kind> --data '<json>'`. Store a file first with `artifact add --dir <dir> <file>`, which prints the hash these records need:
 
 | Kind | Data |

@@ -10,6 +10,7 @@ import tempfile
 import time
 import uuid
 
+from .budget import refuse_if_exhausted
 from .ledger import Ledger
 
 
@@ -61,6 +62,7 @@ def start(ledger: Ledger, prompt: str, role: str, tools=(), *, adapter="claude",
     if claim is not None and not any(e.get("kind") == "claim_created" and e.get("claim") == claim
                                      for e in ledger.read()):
         raise RunnerError(f"unknown claim: {claim}")
+    refuse_if_exhausted(ledger)
     implementation = ADAPTERS[adapter]
     tools = list(tools)
     argv, stdin_text = implementation.command(prompt, model, tools)
