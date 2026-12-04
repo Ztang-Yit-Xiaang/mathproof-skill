@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Precision triage.** `experiment triage` rechecks recorded violations with exact arithmetic, intervals, and 50- and 100-digit decimals, or requires exact arithmetic with `--require-exact`. It records the script and evidence only after all selected points succeed; classifications never refute a claim or change its status.
 - **Investigation budgets.** `budget set` records attempt, time, and no-progress limits; `budget show` labels usage as runner-enforced or advisory. Exhausted budgets refuse agent runs, checks, and experiments with exit 3. `budget stop` records every open claim's unresolved items, and reports flag stops made with budget left after progress. A stopped search remains unresolved.
 - **Lean proof feedback.** `lean try FILE` reports Lean errors and the goals at tactic and term `sorry` markers, in source order, with optional JSON output. It runs on a temporary copy with a timeout and does not record a check or affect a claim's status.
 - **Fresh-context agents.** `agent run` starts an agent through an adapter (first `claude -p`) with a given prompt, role and tool list, in an empty directory with no settings, MCP servers or saved session. The runner chooses a new context id, gives it to the agent as `MATHPROOF_CONTEXT_ID`, and records an `agent_run` event with that id, the model the CLI reports, the prompt hash and the stored output. The record carries no status and cannot be added with `event add`. Another agent CLI is added by registering an adapter, with no change to the gate or the status rules.

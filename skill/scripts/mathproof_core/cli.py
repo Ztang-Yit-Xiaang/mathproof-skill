@@ -24,6 +24,7 @@ from .report import _clean, render_report
 from .signature import SignatureError, payload as signature_payload, sign as sign_event, verify as verify_signatures
 from .statement import NEGATION_SUFFIX, StatementError, load as load_statement, record_statement
 from .status import derive_status
+from .triage import TriageError, triage
 
 GATED_KINDS = frozenset({
     "check",
@@ -35,7 +36,7 @@ GATED_KINDS = frozenset({
 })
 
 # Kinds with their own route: creation, recovery, and runner-written records.
-RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run", "budget"})
+RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run", "budget", "triage"})
 
 
 def _actor() -> dict[str, str]:
@@ -479,6 +480,22 @@ def _cmd_experiment_rerun(args: argparse.Namespace) -> int:
     return 0 if not diffs else 1
 
 
+def _cmd_experiment_triage(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    try:
+        results = triage(ledger, args.event, args.check, violation_index=args.violation,
+                         require_exact=args.require_exact, timeout=args.timeout)
+    except TriageError as exc:
+        _fail(str(exc))
+        return 2
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    else:
+        for result in results:
+            print(f"violation {result['violation_index']}: {result['classification']} ({result['method']})")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mathproof", description="Mathproof records CLI.")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -704,6 +721,16 @@ def build_parser() -> argparse.ArgumentParser:
     exp_rerun.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
     exp_rerun.add_argument("--seq", required=True, type=int, metavar="N", help="Event sequence number.")
     exp_rerun.set_defaults(handler=_cmd_experiment_rerun)
+
+    exp_triage = experiment_sub.add_parser("triage", help="Re-evaluate recorded violations at higher precision.")
+    exp_triage.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    exp_triage.add_argument("--event", required=True, type=int, metavar="SEQ", help="Experiment event sequence number.")
+    exp_triage.add_argument("--check", required=True, metavar="FILE", help="Python check script.")
+    exp_triage.add_argument("--violation", type=int, metavar="I", help="Check only this violation index.")
+    exp_triage.add_argument("--require-exact", action="store_true", help="Require an exact arithmetic result.")
+    exp_triage.add_argument("--timeout", type=float, default=60, metavar="S", help="Timeout per check in seconds.")
+    exp_triage.add_argument("--json", action="store_true", help="Print triage results as JSON.")
+    exp_triage.set_defaults(handler=_cmd_experiment_triage)
 
     return parser
 
