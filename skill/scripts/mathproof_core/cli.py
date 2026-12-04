@@ -11,6 +11,7 @@ from typing import Sequence
 
 from .agent_runner import RunnerError, start as start_agent
 from .budget import BudgetExhausted, refuse_if_exhausted, set_budget, state as budget_state, stop as stop_budget
+from .certify import CertError, certify
 from .events import validate_event
 from .experiments import record_experiment, rerun_experiment, run_experiment
 from .authority import load_authoritative
@@ -126,6 +127,15 @@ def _cmd_check(args: argparse.Namespace) -> int:
 def _cmd_status(args: argparse.Namespace) -> int:
     ledger = _require_initialized_ledger(args.dir)
     print(json.dumps(derive_status(ledger.read(), args.claim, {}), ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_certify(args: argparse.Namespace) -> int:
+    try:
+        event = certify(_require_initialized_ledger(args.dir), args.claim, args.file)
+    except CertError as exc:
+        return _fail(str(exc))
+    print(json.dumps(event, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -578,6 +588,13 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--project", required=True, metavar="DIR", help="Lean project with Mathlib.")
     check.add_argument("file", metavar="FILE", help="Lean file.")
     check.set_defaults(handler=_cmd_check)
+
+    # certify
+    certificate = subparsers.add_parser("certify", help="Re-run and record a counterexample certificate.")
+    certificate.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    certificate.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
+    certificate.add_argument("file", metavar="FILE", help="Certificate JSON file.")
+    certificate.set_defaults(handler=_cmd_certify)
 
     # status, report
     for name, handler, text in (("status", _cmd_status, "Print a claim's derived status as JSON."),

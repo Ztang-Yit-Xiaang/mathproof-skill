@@ -10,14 +10,15 @@ Three rules govern it (planning contract IF-claim-status-v2):
    authoritative tier reaches derivation only through `env["judged"]`, which `authority.py` builds
    from an attested judge report, and a signature only through `env["signed"]`, which
    `signature.verify` builds from signatures it checked against keys kept outside the ledger.
-   Rows 3 to 5 also need the vacuity, assumption, and dependency gates of later tasks, so the
-   strongest headline is still `judged-unreviewed`, and the verdict is never VALID or INVALID.
+   Rows 3 to 5 also need the gates of later tasks (the assumption audit for both polarities, and
+   the vacuity witness for a proof), so until S2.4.T1 the strongest headline is
+   `judged-unreviewed`, and the verdict is never VALID or INVALID.
 2. A claim's statement never changes.
 3. A retraction needs authority at or above its target, so unsigned retractions and resolutions
    change nothing. A verified signed retraction removes the event it names.
 
-The headline is the first row that matches, in the order of the contract's table. Rows 3 to 5
-need signatures, which arrive with S2.3.T3. `compat` already covers them, so that it stays total.
+The headline is the first row that matches, in the order of the contract's table. `compat`
+covers every headline, so that it stays total.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ import re
 from .events import is_status_bearing, validate_event
 from .ledger import Ledger
 
-DERIVATION_VERSION = "m1-1"
+DERIVATION_VERSION = "m1-2"
 
 HEADLINES = (
     "conflict", "judge-rejected", "refuted-certified", "established", "established(partial)", "conditional",
@@ -185,10 +186,20 @@ def _informal(events: list[dict], signed: set | frozenset = frozenset()) -> tupl
     return ("self-audited" if audits else "drafted"), warnings
 
 
+def _certificates(events: list[dict]) -> list[dict]:
+    return [body for e in events if e["kind"] == "certificate"
+            and isinstance(body := e["data"]["certificate"], dict)
+            and body.get("method") in ("exact-rational", "interval")
+            and isinstance(body.get("witness"), dict)
+            and isinstance(body.get("hypothesis_checks"), list)
+            and isinstance(body.get("conclusion_check"), dict)]
+
+
 def _computational(events: list[dict]) -> dict:
     runs = [e["data"] for e in events if e["kind"] == "experiment"]
     return {"runs": len(runs),
             "candidates": sum(len(r.get("violations") or []) for r in runs),
+            "certificates": len(_certificates(events)),
             "artifacts": sorted({r["code_hash"] for r in runs})}
 
 
@@ -278,7 +289,8 @@ def _signed(env: dict, claim: str, usable: list[dict]) -> set[int]:
 
 
 def derive_status(events: list[dict], claim: str, env: dict) -> dict:
-    """Derive a claim's status. Only `env["judged"]` can raise it, and only up to judged-unreviewed."""
+    """Derive a claim's status. Only `env["judged"]` and `env["signed"]` can raise it above local, and
+    only an authoritative refutation with every gate met gives refuted-certified."""
     env = env or {}
     usable, ignored = usable_events(events, claim)
     signed = _signed(env, claim, usable)
@@ -299,6 +311,7 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
     informal, informal_warnings = _informal(usable, signed)
     warnings += informal_warnings
     computational = _computational(usable)
+    certificates = _certificates(usable)
     if "claim" in {c["polarity"] for c in passing} and (computational["candidates"] or of_kind("certificate")):
         warnings.append("unverified counterevidence sits beside a passing check")
     created = of_kind("claim_created")
@@ -329,7 +342,8 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
     elif judged:
         kernel = "judged"
     missing: list[str] = []
-    blocked: list[str] = []
+    blocked: list[str] = ["refutation candidate"] if certificates else []
+    judged_polarities = {polarity for _, _, polarity in judged}
     if judged:
         if not statement_signed:
             missing.append("statement signature")
@@ -345,6 +359,9 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         headline = "conflict"
     elif rejected:
         headline = "judge-rejected"
+    elif (judged_polarities == {"negation"} and not missing and fidelity["signed"]
+          and fidelity["class"] in ("faithful", "instance", "partial")):
+        headline = "refuted-certified"
     elif judged:
         headline = "judged-unreviewed"
     elif kernel == "passed-local":
@@ -353,6 +370,8 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         headline = "unresolved"
     elif abandoned:
         headline = "abandoned"
+    elif certificates:
+        headline = "refutation-candidate"
     elif informal != "none":
         headline = "argued"
     elif step_passed:
@@ -368,7 +387,9 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         judged = f"{fidelity['class']}, {fidelity['provenance']}" if fidelity["class"] else "none"
         label = f"{'+'.join(sorted(polarities))}, fidelity: {judged}"
     verdict, lean_status = compat(headline, kernel_passed=bool(passing), attempted=attempted, label=label,
-                                  missing=tuple(missing), signed_audit=informal == "signed-audited")
+                                  missing=tuple(missing), signed_audit=informal == "signed-audited",
+                                  method=", ".join(sorted({c["method"] for c in certificates})) or None,
+                                  scope=fidelity["scope"] if fidelity["class"] == "partial" else None)
 
     return {
         "claim": claim,
