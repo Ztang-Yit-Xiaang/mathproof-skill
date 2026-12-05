@@ -239,6 +239,23 @@ def _run(cmd: list[str], cwd: Path, env: dict, timeout: int) -> tuple[int, str]:
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 
 
+def compile_into(record: dict, project: str | Path, tmp: Path, timeout: int = 1800) -> None:
+    """Compile the Challenge into `tmp` and check its generated theorem bindings."""
+    project = Path(project).resolve()
+    if not project.is_dir():
+        raise StatementError(f"Lean project not found: {project}")
+    (tmp / "Challenge.lean").write_bytes(challenge(record))
+    rc, output = _run(["lake", "env", "lean", f"--root={tmp}", "-o", str(tmp / "Challenge.olean"), "-i",
+                       str(tmp / "Challenge.ilean"), str(tmp / "Challenge.lean")], project, dict(os.environ), timeout)
+    if rc != 0:
+        raise StatementError("the Challenge does not compile: " + _tail(output, str(tmp)))
+    # Lake puts its own paths first, so the temporary directory cannot shadow an import.
+    env = {**os.environ, "LEAN_PATH": str(tmp)}
+    rc, output = _run(binding_command(record), project, env, timeout)
+    if rc != 0:
+        raise StatementError("the binding check failed: " + _tail(output, str(tmp)))
+
+
 def compile_challenge(record: dict, project: str | Path, timeout: int = 1800) -> dict:
     """Compile the Challenge in a Lean project, run the binding check, and print its statement.
 
@@ -249,16 +266,8 @@ def compile_challenge(record: dict, project: str | Path, timeout: int = 1800) ->
         raise StatementError(f"Lean project not found: {project}")
     with tempfile.TemporaryDirectory(prefix="mps_statement_") as directory:
         tmp = Path(directory)
-        (tmp / "Challenge.lean").write_bytes(challenge(record))
-        rc, output = _run(["lake", "env", "lean", f"--root={tmp}", "-o", str(tmp / "Challenge.olean"), "-i",
-                           str(tmp / "Challenge.ilean"), str(tmp / "Challenge.lean")], project, dict(os.environ), timeout)
-        if rc != 0:
-            raise StatementError("the Challenge does not compile: " + _tail(output, directory))
-        # Lake puts its own paths first, so the temporary directory cannot shadow an import.
+        compile_into(record, project, tmp, timeout)
         env = {**os.environ, "LEAN_PATH": str(tmp)}
-        rc, output = _run(binding_command(record), project, env, timeout)
-        if rc != 0:
-            raise StatementError("the binding check failed: " + _tail(output, directory))
         out = tmp / "statements.json"
         rc, output = _run(statements_command(tmp / "Challenge.olean", out), project, env, timeout)
         if rc != 0 or not out.exists():

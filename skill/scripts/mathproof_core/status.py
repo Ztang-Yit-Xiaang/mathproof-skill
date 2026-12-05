@@ -10,8 +10,8 @@ Three rules govern it (planning contract IF-claim-status-v2):
    authoritative tier reaches derivation only through `env["judged"]`, which `authority.py` builds
    from an attested judge report, and a signature only through `env["signed"]`, which
    `signature.verify` builds from signatures it checked against keys kept outside the ledger.
-   Rows 3 to 5 also need the gates of later tasks (the assumption audit for both polarities, and
-   the vacuity witness for a proof), so until S2.4.T1 the strongest headline is
+   Rows 3 to 5 also need the assumption audit for both polarities, which no task implements yet.
+   S2.4.T1.1 implements the vacuity witness gate for a proof; the strongest proof headline stays
    `judged-unreviewed`, and the verdict is never VALID or INVALID.
 2. A claim's statement never changes.
 3. A retraction needs authority at or above its target, so unsigned retractions and resolutions
@@ -28,7 +28,7 @@ import re
 from .events import is_status_bearing, validate_event
 from .ledger import Ledger
 
-DERIVATION_VERSION = "m1-2"
+DERIVATION_VERSION = "m1-3"
 
 HEADLINES = (
     "conflict", "judge-rejected", "refuted-certified", "established", "established(partial)", "conditional",
@@ -45,6 +45,9 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 
 # Gates of rows 3 to 5 that no task implements yet (S2.4.T1 and later), so they are always missing.
 _NOT_YET = ("assumption audit",)
+
+# Witness modes (witness.MODES). Kept here so the trusted core imports no runner.
+_WITNESS_MODES = ("satisfiable", "vacuous")
 
 # The direction a judgment needs depends on what was checked: a proof of F needs F => I, and a
 # refutation (a check of not F) needs I => F.
@@ -203,6 +206,27 @@ def _computational(events: list[dict]) -> dict:
             "artifacts": sorted({r["code_hash"] for r in runs})}
 
 
+def _vacuity(events: list[dict], signed: set[int], statement: str | None) -> tuple[dict, list[str]]:
+    modes = {data["mode"] for e in events if e["kind"] == "witness"
+             and isinstance((data := e["data"]).get("mode"), str) and data["mode"] in _WITNESS_MODES
+             and data.get("result") == "pass" and isinstance(data.get("goal"), str)
+             and isinstance(data.get("statement"), str) and data["statement"] == statement}
+    waivers = [e for e in events if e["kind"] == "waiver" and e["data"].get("what") == "vacuity witness"]
+    warnings = ["an unsigned vacuity witness waiver changes nothing"] if any(e["seq"] not in signed for e in waivers) else []
+    if "vacuous" in modes:
+        if "satisfiable" in modes:
+            warnings.append("both satisfiable and vacuous witnesses pass; the vacuous result stands")
+        state, meaning = "vacuous", "no choice of the variables satisfies every hypothesis"
+    elif "satisfiable" in modes:
+        state = "witnessed"
+        meaning = "the hypotheses are consistent; this does not show the theorem is non-trivial, or that its proof is not circular"
+    elif any(e["seq"] in signed for e in waivers):
+        state, meaning = "waived", "no witness; waived by a signed waiver"
+    else:
+        state, meaning = "unknown", None
+    return {"state": state, "meaning": meaning}, warnings
+
+
 def _judged(env: dict, claim: str, usable: list[dict], passing: list[dict]) -> tuple[set, set]:
     """The passing local checks of this claim the authoritative judge accepted, and those it rejected.
 
@@ -333,6 +357,8 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
                      "signed": statement_signed}
     if revised_by:
         statement = (statement or {}) | {"revised_by": revised_by}
+    vacuity, vacuity_warnings = _vacuity(usable, signed, frozen[0]["artifact"] if frozen else None)
+    warnings += vacuity_warnings
     budget_stopped, abandoned = bool(of_kind("budget_stop")), bool(of_kind("abandon"))
     search = "budget-stopped" if budget_stopped else "abandoned" if abandoned else "active"
     polarities = {c["polarity"] for c in passing}
@@ -343,6 +369,8 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         kernel = "judged"
     missing: list[str] = []
     blocked: list[str] = ["refutation candidate"] if certificates else []
+    if vacuity["state"] == "vacuous":
+        blocked.append("vacuous hypotheses")
     judged_polarities = {polarity for _, _, polarity in judged}
     if judged:
         if not statement_signed:
@@ -350,7 +378,7 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         if not fidelity["signed"]:
             missing.append("fidelity signature")
         missing += _NOT_YET
-        if "claim" in {polarity for _, _, polarity in judged}:
+        if "claim" in judged_polarities and vacuity["state"] not in ("witnessed", "waived"):
             missing.append("vacuity witness")
         if fidelity["class"] == "unfaithful":
             blocked.append("unfaithful")
@@ -399,7 +427,7 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         "verdict": verdict,
         "lean_status": lean_status,
         "axes": {"kernel": kernel, "fidelity": fidelity, "informal": informal,
-                 "computational": computational, "search": search},
+                 "computational": computational, "search": search, "vacuity": vacuity},
         "missing": missing,
         "blocked": blocked,
         "warnings": warnings,
