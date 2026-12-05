@@ -26,6 +26,7 @@ from .signature import SignatureError, payload as signature_payload, sign as sig
 from .statement import NEGATION_SUFFIX, StatementError, load as load_statement, record_statement
 from .status import derive_status
 from .triage import TriageError, triage
+from .witness import MODES, NoStatement, WitnessError, goal as witness_goal, record_witness
 
 GATED_KINDS = frozenset({
     "check",
@@ -128,6 +129,41 @@ def _cmd_status(args: argparse.Namespace) -> int:
     ledger = _require_initialized_ledger(args.dir)
     print(json.dumps(derive_status(ledger.read(), args.claim, {}), ensure_ascii=False, indent=2))
     return 0
+
+
+def _cmd_witness_goal(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    try:
+        report = witness_goal(ledger, args.claim, args.project)
+    except NoStatement as error:
+        return _fail(str(error))
+    except WitnessError as error:
+        print(f"environment error, nothing recorded: {' '.join(str(error).splitlines())}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(report["goal"])
+        for binder in report["binders"]:
+            print(f"{binder['name']} : {binder['type']} ({binder['binder']})")
+    return 0
+
+
+def _cmd_witness_check(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    refuse_if_exhausted(ledger)
+    try:
+        event = record_witness(ledger, args.claim, args.file, args.mode, args.project)
+    except NoStatement as error:
+        return _fail(str(error))
+    except (WitnessError, OSError) as error:
+        print(f"environment error, nothing recorded: {' '.join(str(error).splitlines())}", file=sys.stderr)
+        return 2
+    data = event["data"]
+    print(json.dumps({"claim": args.claim, "seq": event["seq"], "mode": data["mode"], "decl": data["decl"],
+                      "result": data["result"], "problem": data["problem"], "goal": data["goal"],
+                      "axioms": data["axioms"]}, ensure_ascii=False, indent=2))
+    return 0 if data["result"] == "pass" else 1
 
 
 def _cmd_certify(args: argparse.Namespace) -> int:
@@ -588,6 +624,21 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--project", required=True, metavar="DIR", help="Lean project with Mathlib.")
     check.add_argument("file", metavar="FILE", help="Lean file.")
     check.set_defaults(handler=_cmd_check)
+
+    # witness goal | check
+    witness = subparsers.add_parser("witness", help="Generate and check a frozen statement's satisfiability goal.")
+    witness_sub = witness.add_subparsers(dest="witness_command", required=True)
+    for name, handler in (("goal", _cmd_witness_goal), ("check", _cmd_witness_check)):
+        command = witness_sub.add_parser(name, help=f"{name.capitalize()} a satisfiability witness.")
+        command.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+        command.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
+        command.add_argument("--project", required=True, metavar="DIR", help="Lean project with Mathlib.")
+        if name == "goal":
+            command.add_argument("--json", action="store_true", help="Print the goal and binders as JSON.")
+        else:
+            command.add_argument("--mode", required=True, choices=MODES, help="Prove the goal or its negation.")
+            command.add_argument("file", metavar="FILE", help="Lean witness file.")
+        command.set_defaults(handler=handler)
 
     # certify
     certificate = subparsers.add_parser("certify", help="Re-run and record a counterexample certificate.")

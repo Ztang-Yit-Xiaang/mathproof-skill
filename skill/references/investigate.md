@@ -6,7 +6,7 @@ The rule is simple: **record what happened, and let the tool derive the status.*
 
 ## What the status can say
 
-Status is computed from the ledger. At this stage nothing can reach `VALID` or `INVALID` through this tool, because both need the assumption audit, a gate no task implements yet. A local check gives at most `kernel-passed-local`. A file with both a passing and a failing check of the same polarity counts as failed: the failure stands, and the status says so in its warnings. An authoritative judge report, described below, gives `judged-unreviewed` before signatures, and `judge-rejected` if the judge failed a check that passed locally. Without both signatures, the verdict stays `UNVERIFIED`. Report that plainly. Do not upgrade it in your own words.
+Status is computed from the ledger. At this stage nothing can reach `VALID` or `INVALID` through this tool, because both need the assumption audit, a gate no task implements yet. A judged proof also needs a passing satisfiability witness or a signed waiver. A vacuous witness blocks it. A local check gives at most `kernel-passed-local`. A file with both a passing and a failing check of the same polarity counts as failed: the failure stands, and the status says so in its warnings. An authoritative judge report, described below, gives `judged-unreviewed` before signatures, and `judge-rejected` if the judge failed a check that passed locally. Without both signatures, the verdict stays `UNVERIFIED`. Report that plainly. Do not upgrade it in your own words.
 
 Your ordinary verdict in `AUDIT` or `PROVE` is a separate thing. If you give one alongside a record, say which is which.
 
@@ -77,7 +77,7 @@ A signature counts only when an authoritative verify checks it against an allowe
 python3 scripts/mathproof.py verify <dir> --authoritative latest --repo OWNER/NAME --ledger-path <path-in-repo> --signers ~/.config/mathproof/allowed_signers
 ```
 
-A verified statement signature marks the statement signed; a verified fidelity signature makes that judgment `signed-human`, and signed judgments then decide over unsigned ones; a signed informal audit gives the label "informal proof, human-audited, not machine-confirmed"; a signed retraction removes the event it names only when that can't make the claim look stronger: a passing check that the judge did not reject and that no passing check of the other polarity contradicts, a `faithful` judgment, a no-flaw audit, an informal proof with no flaw found, or an experiment with no violations. Anything else stays. A signature counts only for the exact event it signed, and none counts in a ledger whose chain is broken. An unsigned retraction changes nothing. `established` also needs gates later tasks add (the assumption audit and a vacuity witness), and `refuted-certified` needs the assumption audit, so a fully signed proof or refutation still reads `judged-unreviewed` with those gates missing.
+A verified statement signature marks the statement signed; a verified fidelity signature makes that judgment `signed-human`, and signed judgments then decide over unsigned ones; a signed informal audit gives the label "informal proof, human-audited, not machine-confirmed"; a signed retraction removes the event it names only when that can't make the claim look stronger: a passing check that the judge did not reject and that no passing check of the other polarity contradicts, a `faithful` judgment, a no-flaw audit, an informal proof with no flaw found, or an experiment with no violations. Anything else stays. A signature counts only for the exact event it signed, and none counts in a ledger whose chain is broken. An unsigned retraction changes nothing. A signed vacuity witness waiver clears that gate for a proof, unless a passing vacuous witness exists. The assumption audit is still missing for both proofs and refutations, so a fully signed proof or refutation still reads `judged-unreviewed`.
 
 ## Choosing the polarity
 
@@ -105,6 +105,37 @@ Use `experiment triage --dir <dir> --event <seq> --check check.py` to re-evaluat
 ## Counterexamples
 
 Use `certify --dir <dir> --claim inv/c1 certificate.json` to re-run a witness with `hypothesis_checks` for every active assumption and a `conclusion_check`. Each check names its `method` (`exact-rational` or `interval`) and Python `check` script, using the triage protocol. Hypotheses need a positive exact margin or interval lower bound; the conclusion needs a nonpositive margin or upper bound. A universal hypothesis instead needs `method: lean`, `universal: true`, and `step` naming a passing step check of this claim. The gate stores scripts and an optional search `trace` only after all checks succeed. A certificate gives `refutation-candidate`, blocks validity, and remains `UNVERIFIED`; only an authoritative judged negation with the statement and fidelity signatures, a fidelity judgment that is not `unfaithful`, and every listed gate met certifies a refutation (`refuted-certified`, `INVALID`). An exhausted search remains unresolved.
+
+## Vacuity witnesses
+
+Freeze the claim's statement first. Generate its goal and binders with:
+
+```bash
+python3 scripts/mathproof.py witness goal --dir <dir> --claim inv/c1 --project <lean-project>
+```
+
+Add `--json` for JSON output. The goal comes from the compiled theorem's type. Take every leading `∀` binder, without unfolding anything, and replace the conclusion with `True`: `∃ (x₁ : A₁), … ∃ (xₙ : Aₙ), True`. This includes variables, instances, and hypotheses. Universe parameters are set to 0, so the witness uses small types. A statement ending in `False` has no goal; state it with `¬` instead.
+
+Write a file that imports `Challenge` and proves `NAME_witness` with exactly that goal. Check it with:
+
+```bash
+python3 scripts/mathproof.py witness check --dir <dir> --claim inv/c1 --mode satisfiable --project <lean-project> Witness.lean
+```
+
+The witness may import only `Challenge` and Mathlib. The check first scans it for what the checker refuses (`sorry`, `axiom`, `debug.skipKernelTC`, `unsafe`, and the like), then compiles the frozen Challenge and the witness, replays the witness through the kernel with `leanchecker`, and checks that the declaration's type is the generated goal and that it uses only the standard axioms. It records a local `witness` event bound to the first frozen statement. Exit 0 means pass, 1 a recorded failure (or a claim with no frozen statement, which records nothing), 2 an environment error with nothing recorded, and 3 an exhausted budget. `witness goal` records nothing and is not refused by the budget.
+
+This is the local tier, like `check`: it defends against mistakes and shortcuts, not against code that tampers with the machine it runs on. The authoritative judge and `verify` do not re-run witnesses yet.
+
+A passing witness makes the vacuity axis `witnessed`. It shows that the hypotheses are consistent. It does not show that the theorem is non-trivial, or that its proof is not circular. To show that no choice of variables satisfies every hypothesis, prove `NAME_vacuous` with the negated goal and check with `--mode vacuous`. A pass makes the axis `vacuous` and adds `vacuous hypotheses` to the blockers. This result stands even if a satisfiable witness or a signed waiver also exists. If both witness modes pass, the status warns about the conflict.
+
+A person may waive the witness gate by recording a waiver and signing that event:
+
+```bash
+python3 scripts/mathproof.py event add --dir <dir> --claim inv/c1 --kind waiver --data '{"what": "vacuity witness", "reason": "Explain why it is waived.", "signature": "pending"}'
+python3 scripts/mathproof.py sign --dir <dir> --event <waiver seq> --key ~/.ssh/mathproof_review --identity you@example.com
+```
+
+The waiver counts only when authoritative verification verifies its signature, as described in "Signing judgments". It makes the axis `waived`, meaning no witness was supplied. An unsigned waiver changes nothing. With no passing witness or signed waiver, the axis is `unknown`. Only `witnessed` or `waived` clears the witness gate of a judged proof; the assumption audit remains missing.
 
 ## Fresh contexts
 
