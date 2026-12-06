@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import _paths  # noqa: F401
+from mathproof_core.events import COST_AXES
 from mathproof_core.ledger import Ledger
 from mathproof_core.report import render_report
 from mathproof_core.status import derive_status
@@ -49,6 +50,21 @@ class ReportTests(unittest.TestCase):
         self.assertIn(f"**Headline:** `{status['headline']}`", text)
         self.assertIn(f"**Verdict:** {status['verdict']}", text)
         self.assertIn(f"**Lean status:** {status['lean_status']}", text)
+
+    def test_failed_and_proposed_assumptions_are_listed_and_escaped(self):
+        binder = {"name": "h", "type": "P", "binder": "explicit", "prop": True, "local_head": False}
+        self.ledger.append("statement_frozen", CLAIM, {"artifact": "a" * 64}, ACTOR)
+        self.ledger.append("binders", CLAIM, {"statement": "a" * 64, "binders": [binder]}, ACTOR)
+        self.ledger.append("assumption", CLAIM, {"text": "<added>\n# x", "standing": "proposed", "origin": "repair",
+                                                "change": "add", "binder": {"index": 0, "type": "P"}}, ACTOR)
+        axes = {axis: {"result": "fail" if axis == "scope" else "pass"} for axis in COST_AXES}
+        audit = self.ledger.append("audit", CLAIM, {"assumption": "<added>\n# x", "cost_axes": axes}, ACTOR)
+        signed = [{"claim": CLAIM, "judgment": "audit", "target_seq": audit["seq"],
+                   "target_event": Ledger.event_hash(audit)}]
+        text = render_report(self.ledger, CLAIM, {"signed": signed})
+        self.assertIn("failed: \\<added\\> \\# x (scope)", text)
+        self.assertIn("proposed: \\<added\\> \\# x", text)
+        self.assert_no_forged_lines(text)
 
     def test_shows_what_was_proved_with_explicit_form_and_context(self):
         self.add_check(typ="1 + 1 = 0")

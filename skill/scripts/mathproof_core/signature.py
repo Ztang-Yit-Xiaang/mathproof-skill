@@ -1,7 +1,7 @@
 """Human signatures on judgments (S2.3.T3, DEC-008).
 
 A person signs one event of a claim: its frozen statement, a fidelity judgment, an informal audit, a
-waiver, or a retraction. The signature is an SSH signature (`ssh-keygen -Y sign`, namespace
+cost audit, a waiver, or a retraction. The signature is an SSH signature (`ssh-keygen -Y sign`, namespace
 `mathproof-review`) made with a key protected by a passphrase that agent sessions never hold. It is
 stored as a `signature` event, but the event alone proves nothing: a signature counts only when
 `verify --authoritative --signers FILE` checks it against an allowed-signers file kept outside the
@@ -35,7 +35,7 @@ FORMAT = "IF-signature-v1"
 NAMESPACE = "mathproof-review"
 # The event kinds a person can sign, and the name of the judgment each one is.
 SIGNABLE = {"statement_frozen": "statement", "fidelity": "fidelity", "informal_audit": "informal_audit",
-            "waiver": "waiver", "retraction": "retraction"}
+            "audit": "audit", "waiver": "waiver", "retraction": "retraction"}
 _IDENTITY = re.compile(r"[A-Za-z0-9._@+-]{1,128}")
 _ARMOR = re.compile(r"-----BEGIN SSH SIGNATURE-----\n[A-Za-z0-9+/=\n]+-----END SSH SIGNATURE-----\n?")
 
@@ -60,6 +60,7 @@ def _subject(event: dict) -> dict:
     keys = {"statement_frozen": ("artifact", "challenge_hash"),
             "fidelity": ("statement_hash", "class", "direction", "scope_note"),
             "informal_audit": ("proof_hash", "result"),
+            "audit": ("assumption", "cost_axes"),
             "waiver": ("what", "reason"),
             "retraction": ("target_event", "reason")}[event["kind"]]
     return {key: data.get(key) for key in keys}

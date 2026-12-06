@@ -29,6 +29,7 @@ from unittest.mock import patch
 
 from _paths import ROOT
 from mathproof_core import certify, status as status_module
+from mathproof_core.events import COST_AXES
 from mathproof_core.ledger import Ledger
 from mathproof_core.status import derive_status
 
@@ -238,9 +239,8 @@ class CandidateStatusTests(StatusCase):
 class RefutedCertifiedTests(StatusCase):
     """Only an authoritative refutation with every gate met is INVALID.
 
-    The assumption audit gate arrives with S2.4.T1; until then it is always missing, so these tests stand
-    in for a met audit by emptying `status._NOT_YET`. `test_assumption_audit_is_still_required` checks
-    the real rule.
+    These tests stub the unbuilt challenge and dependency gates by emptying `status._NOT_YET`.
+    A signed waiver covers the given assumption's audit unless a test removes it or records a failure.
     """
 
     def setUp(self):
@@ -249,7 +249,12 @@ class RefutedCertifiedTests(StatusCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.statement = self.ledger.append("statement_frozen", CLAIM, {"artifact": "e" * 64}, CLI)
-        self.ledger.append("binders", CLAIM, {"statement": "e" * 64, "binders": []}, GATE)
+        self.ledger.append("binders", CLAIM, {"statement": "e" * 64, "binders": [
+            {"name": "h", "type": "1 ≤ n", "binder": "explicit", "prop": True, "local_head": False}]}, GATE)
+        self.ledger.append("assumption", CLAIM, {"text": "n >= 1", "standing": "given", "origin": "statement",
+                                                "change": "add", "binder": {"index": 0, "type": "1 ≤ n"}}, CLI)
+        self.waiver = self.ledger.append("waiver", CLAIM, {"what": "assumption audit", "reason": "audited elsewhere",
+                                                          "signature": "s"}, CLI)
         self.negation = self.pass_check("negation")
 
     def fidelity(self, cls="faithful", scope=None):
@@ -259,12 +264,12 @@ class RefutedCertifiedTests(StatusCase):
         return self.ledger.append("fidelity", CLAIM, data, CLI)
 
     def signed(self, *events):
-        kinds = {"statement_frozen": "statement", "fidelity": "fidelity"}
+        kinds = {"statement_frozen": "statement", "fidelity": "fidelity", "waiver": "waiver", "audit": "audit"}
         return [{"claim": CLAIM, "target_seq": e["seq"], "judgment": kinds[e["kind"]],
                  "target_event": Ledger.event_hash(e)} for e in events]
 
     def env(self, *signed, result="pass"):
-        return {"judged": [self.judged(self.negation, result)], "signed": self.signed(*signed)}
+        return {"judged": [self.judged(self.negation, result)], "signed": self.signed(self.waiver, *signed)}
 
     def test_authoritative_refutation_with_both_signatures(self):
         fidelity = self.fidelity()
@@ -274,10 +279,20 @@ class RefutedCertifiedTests(StatusCase):
 
     def test_assumption_audit_is_still_required(self):
         fidelity = self.fidelity()
-        with patch("mathproof_core.status._NOT_YET", ("assumption audit",)):
-            status = self.status(self.env(self.statement, fidelity))
+        env = self.env(self.statement, fidelity)
+        env["signed"] = self.signed(self.statement, fidelity)
+        status = self.status(env)
         self.assertEqual((status["headline"], status["missing"]), ("judged-unreviewed", ["assumption audit"]))
-        self.assertEqual(status_module._NOT_YET, ())  # the class patch is back once the block ends
+        self.assertEqual(status_module._NOT_YET, ())
+
+    def test_a_failing_cost_audit_blocks_refutation_even_with_a_waiver(self):
+        axes = {axis: {"result": "fail" if axis == "strength" else "pass"} for axis in COST_AXES}
+        audit = self.ledger.append("audit", CLAIM, {"assumption": "n >= 1", "cost_axes": axes}, CLI)
+        status = self.status(self.env(self.statement, self.fidelity(), audit))
+        self.assertEqual(status["axes"]["assumptions"]["state"], "audit-failed")
+        self.assertEqual(status["missing"], [])
+        self.assertIn("assumption fails cost audit", status["blocked"])
+        self.assertEqual((status["headline"], status["verdict"]), ("judged-unreviewed", "UNVERIFIED"))
 
     def test_local_refutation_is_not_certified(self):
         fidelity = self.fidelity()

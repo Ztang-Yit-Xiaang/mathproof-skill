@@ -18,6 +18,7 @@ from mathproof_core import signature as sig
 from mathproof_core import statement as st
 from mathproof_core.ledger import Ledger
 from mathproof_core.status import HUMAN_AUDITED, derive_status
+from test_events import event
 
 ACTOR = {"context_id": "t", "role": "cli", "kind": "self-declared"}
 GATE = {"context_id": "t", "role": "gate", "kind": "runner"}
@@ -29,6 +30,14 @@ def keygen(directory: Path, name: str) -> tuple[Path, str]:
     key = directory / name
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(key)], check=True)
     return key, (directory / f"{name}.pub").read_text().strip()
+
+
+class AuditPayloadTests(unittest.TestCase):
+    def test_a_cost_audit_payload_names_the_assumption_and_all_axes(self):
+        audit = event("audit", seq=1)
+        payload = sig.payload([event(seq=0), audit], 1, "alice@example.com")
+        self.assertEqual(payload["judgment"], "audit")
+        self.assertEqual(payload["subject"], audit["data"])
 
 
 class Base(unittest.TestCase):
@@ -246,7 +255,7 @@ class StatusTests(Base):
         s = self.status(verified)
         self.assertEqual((s["axes"]["fidelity"]["provenance"], s["axes"]["fidelity"]["signed"]), ("signed-human", True))
         self.assertTrue(s["formal_statement"]["signed"])
-        self.assertEqual(s["missing"], ["assumption audit", "binder enumeration"])
+        self.assertEqual(s["missing"], ["challenge", "dependency check", "binder enumeration"])
         self.assertEqual(s["headline"], "judged-unreviewed")
         self.assertTrue(s["verdict"].startswith("UNVERIFIED"))
 

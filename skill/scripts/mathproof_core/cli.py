@@ -720,7 +720,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     # sign
     sign = subparsers.add_parser(
-        "sign", help="Sign a judgment (statement, fidelity, informal audit, waiver, retraction) with your SSH key.",
+        "sign", help="Sign a judgment (statement, fidelity, informal audit, cost audit, waiver, retraction) with your SSH key.",
         description="Shows what you are signing, asks you to type the claim id on the terminal, and signs with "
                     "`ssh-keygen -Y sign`. Use a key with a passphrase that agent sessions do not hold, and do not "
                     "load it into an ssh-agent they can reach (DEC-008).")

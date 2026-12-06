@@ -4,7 +4,8 @@ import random
 import unittest
 
 import _paths  # noqa: F401
-from mathproof_core.events import STATUS_BEARING_KINDS
+from mathproof_core.events import COST_AXES, STATUS_BEARING_KINDS
+from mathproof_core.ledger import Ledger
 from mathproof_core.status import HEADLINES, compat, derive_status
 
 A, B, C = "a" * 64, "b" * 64, "c" * 64
@@ -174,8 +175,9 @@ class AxisTests(unittest.TestCase):
         binder = {"name": "inst", "type": "LocalClass", "binder": "instance", "prop": False, "local_head": True}
         events = [ev("statement_frozen", {"artifact": A}), ev("binders", {"statement": A, "binders": [binder]})]
         axis = derive(*events)["axes"]["assumptions"]
-        self.assertEqual(axis, {"state": "unmatched", "unmatched": [
-            {"index": 0, "name": "inst", "type": "LocalClass", "citation": True}], "citations": ["LocalClass"]})
+        self.assertEqual(axis, {"state": "conditional", "unmatched": [
+            {"index": 0, "name": "inst", "type": "LocalClass", "citation": True}], "citations": ["LocalClass"],
+            "proposed": [], "failed": [], "unaudited": []})
 
     def test_replacing_an_assumption_uses_its_latest_binder(self):
         binder = {"name": "h", "type": "P", "binder": "explicit", "prop": True, "local_head": False}
@@ -190,9 +192,24 @@ class AxisTests(unittest.TestCase):
         malformed = [ev("binders", {"statement": A, "binders": binders}) for binders in ("x", [{"name": "h"}])]
         events = [ev("statement_frozen", {"artifact": A}), *malformed]
         self.assertEqual(derive(*events)["axes"]["assumptions"],
-                         {"state": "unknown", "unmatched": [], "citations": []})
+                         {"state": "unknown", "unmatched": [], "citations": [], "proposed": [], "failed": [],
+                          "unaudited": []})
         events.append(ev("binders", {"statement": A, "binders": []}))
         self.assertEqual(derive(*events)["axes"]["assumptions"]["state"], "all-matched")
+
+    def test_failed_audits_list_all_non_passing_axes_in_contract_order(self):
+        binder = {"name": "h", "type": "P", "binder": "explicit", "prop": True, "local_head": False}
+        axes = {axis: {"result": "pass"} for axis in COST_AXES}
+        axes.update({"consistency": {"result": "not-applicable"}, "scope": {"result": "fail"},
+                     "quantitative-cost": {"result": "not-applicable"}})
+        audit = ev("audit", {"assumption": "P holds", "cost_axes": axes}, seq=3)
+        events = [ev("statement_frozen", {"artifact": A}),
+                  ev("binders", {"statement": A, "binders": [binder]}, seq=1),
+                  ev("assumption", {"text": "P holds", "standing": "given", "origin": "statement", "change": "add",
+                                    "binder": {"index": 0, "type": "P"}}, seq=2), audit]
+        signed = [{"claim": CLAIM, "judgment": "audit", "target_seq": 3, "target_event": Ledger.event_hash(audit)}]
+        self.assertEqual(derive(*events, env={"signed": signed})["axes"]["assumptions"]["failed"],
+                         [{"assumption": "P holds", "axes": ["consistency", "scope", "quantitative-cost"]}])
 
     def test_informal_axis(self):
         self.assertEqual(derive(CREATED)["axes"]["informal"], "none")

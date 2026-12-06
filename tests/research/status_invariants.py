@@ -51,7 +51,7 @@ From investigate.md ("What the status can say", "Authoritative judgment",
 
 - Tier 6 (Authoritative judge pass without full certification gates: rank 6):
   * 'judged-unreviewed': ceiling for an authoritative judge pass before all
-    signatures and later gates (assumption audit, vacuity witness) are met
+    signatures and later gates (assumption audit, vacuity witness, challenge, dependency check) are met
     (investigate.md "What the status can say" & "Signing judgments": "An
     authoritative judge report, described below, gives at most
     judged-unreviewed").
@@ -722,8 +722,9 @@ def inv_removing_env_never_raises_status(
 def inv_missing_lists_unmet_gates(events: list[dict], env: dict, result: dict) -> str | None:
     """investigate.md ('Signing judgments'): a claim the judge accepted reads `judged-unreviewed`, and its
     `missing` list names what is still needed. Signed statements and fidelity judgments clear their
-    entries, and "a fully signed claim still reads judged-unreviewed with missing: assumption audit".
-    So for `judged-unreviewed`: 'assumption audit' is always listed; 'statement signature' is listed
+    entries. Until the challenge and dependency gates are built (S2.4.T1.3 made the assumption audit
+    live), both are always listed. So for `judged-unreviewed`: 'challenge' and 'dependency check' are
+    always listed; 'statement signature' is listed
     exactly when the claim's first frozen statement has no valid signature; 'fidelity signature' is
     listed when no fidelity event has one.
 
@@ -738,8 +739,8 @@ def inv_missing_lists_unmet_gates(events: list[dict], env: dict, result: dict) -
     frozen = [ev for ev in claim_events if ev.get("kind") == "statement_frozen"]
     statement_signed = bool(frozen) and frozen[0]["seq"] in signed_seqs
     fidelity_signed = any(ev.get("kind") == "fidelity" and ev["seq"] in signed_seqs for ev in claim_events)
-    if "assumption audit" not in missing:
-        return f"judged-unreviewed without 'assumption audit' in missing: {missing}"
+    if not {"challenge", "dependency check"} <= set(missing):
+        return f"judged-unreviewed without the unbuilt challenge and dependency gates in missing: {missing}"
     if statement_signed == ("statement signature" in missing):
         return f"statement signed={statement_signed} but missing={missing}"
     if not fidelity_signed and "fidelity signature" not in missing:

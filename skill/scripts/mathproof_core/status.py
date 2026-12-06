@@ -10,9 +10,8 @@ Three rules govern it (planning contract IF-claim-status-v2):
    authoritative tier reaches derivation only through `env["judged"]`, which `authority.py` builds
    from an attested judge report, and a signature only through `env["signed"]`, which
    `signature.verify` builds from signatures it checked against keys kept outside the ledger.
-   Rows 3 to 5 also need the assumption audit for both polarities, which no task implements yet.
-   Rows 4 and 5 are implemented, including vacuity witnesses and binder matching, but are unreachable
-   while the assumption audit (_NOT_YET) is missing. The strongest proof headline stays
+   The assumption audit is live for both polarities. Rows 3 to 5 stay unreachable because the
+   challenge and dependency check (_NOT_YET) are not built. The strongest proof headline stays
    `judged-unreviewed`, and the verdict is never VALID or INVALID.
 2. A claim's statement never changes.
 3. A retraction needs authority at or above its target, so unsigned retractions and resolutions
@@ -26,10 +25,10 @@ from __future__ import annotations
 
 import re
 
-from .events import is_status_bearing, valid_binders, validate_event
+from .events import COST_AXES, is_status_bearing, valid_binders, validate_event
 from .ledger import Ledger
 
-DERIVATION_VERSION = "m1-4"
+DERIVATION_VERSION = "m1-5"
 
 HEADLINES = (
     "conflict", "judge-rejected", "refuted-certified", "established", "established(partial)", "conditional",
@@ -44,8 +43,8 @@ _FIDELITY_ORDER = ("unfaithful", "partial", "instance", "faithful")
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 
-# Gates of rows 3 to 5 that no task implements yet (S2.4.T1 and later), so they are always missing.
-_NOT_YET = ("assumption audit",)
+# Gates of rows 3 to 5 that are not built yet, so they are always missing.
+_NOT_YET = ("challenge", "dependency check")
 
 # Witness modes (witness.MODES). Kept here so the trusted core imports no runner.
 _WITNESS_MODES = ("satisfiable", "vacuous")
@@ -228,12 +227,16 @@ def _vacuity(events: list[dict], signed: set[int], statement: str | None) -> tup
     return {"state": state, "meaning": meaning}, warnings
 
 
-def _assumptions(usable: list[dict], statement_artifact: str | None) -> dict:
+def _assumptions(usable: list[dict], statement_artifact: str | None, signed: set[int]) -> tuple[dict, list[str]]:
+    waivers = [e for e in usable if e["kind"] == "waiver" and e["data"].get("what") == "assumption audit"]
+    warnings = ["an unsigned assumption audit waiver changes nothing"] if any(
+        e["seq"] not in signed for e in waivers) else []
     binders = next((e["data"]["binders"] for e in usable if e["kind"] == "binders"
                     and e["data"].get("statement") == statement_artifact
                     and valid_binders(e["data"].get("binders"))), None)
     if binders is None:
-        return {"state": "unknown", "unmatched": [], "citations": []}
+        return {"state": "unknown", "unmatched": [], "citations": [], "proposed": [], "failed": [],
+                "unaudited": []}, warnings
     active = {}
     for event in usable:
         if event["kind"] != "assumption":
@@ -245,18 +248,46 @@ def _assumptions(usable: list[dict], statement_artifact: str | None) -> dict:
         if data["change"] == "remove":
             active.pop(text, None)
         else:
-            active[text] = data
-    unmatched = []
+            active[text] = event
+    unmatched, matched = [], []
     for index, binder in enumerate(binders):
         citation = binder["binder"] == "instance" and binder["local_head"]
         if not (binder["prop"] or citation):
             continue
-        if any(isinstance(match := data.get("binder"), dict) and type(match.get("index")) is int
-               and match["index"] == index and match.get("type") == binder["type"] for data in active.values()):
+        matches = [e for e in active.values() if isinstance(match := e["data"].get("binder"), dict)
+                   and type(match.get("index")) is int and match["index"] == index
+                   and match.get("type") == binder["type"]]
+        if matches:
+            matched += matches
             continue
         unmatched.append({"index": index, "name": binder["name"], "type": binder["type"], "citation": citation})
-    return {"state": "unmatched" if unmatched else "all-matched", "unmatched": unmatched,
-            "citations": [u["type"] for u in unmatched if u["citation"]]}
+    citations = [u["type"] for u in unmatched if u["citation"]]
+    proposed, failed, unaudited = [], [], []
+    waived = any(e["seq"] in signed for e in waivers)
+    consistent = False
+    for assumption in matched:
+        data = assumption["data"]
+        text = data["text"]
+        if data["standing"] == "proposed":
+            proposed.append(text)
+        audit = max((e for e in usable if e["kind"] == "audit" and e["seq"] in signed
+                     and e["data"]["assumption"] == text and e["seq"] > assumption["seq"]),
+                    key=lambda e: e["seq"], default=None)
+        if audit is None:
+            if not waived or data["standing"] == "proposed":
+                unaudited.append(text)
+            continue
+        axes = audit["data"]["cost_axes"]
+        consistent |= axes["consistency"]["result"] == "pass"
+        if (any(axes[axis]["result"] == "fail" for axis in COST_AXES)
+                or any(axes[axis]["result"] != "pass" for axis in ("consistency", "non-circularity"))):
+            failed.append({"assumption": text, "axes": [axis for axis in COST_AXES if axes[axis]["result"] != "pass"]})
+    if consistent and _vacuity(usable, signed, statement_artifact)[0]["state"] == "vacuous":
+        warnings.append("a signed cost audit passes consistency, but a vacuity proof passed")
+    state = ("unmatched" if any(not u["citation"] for u in unmatched) else "audit-failed" if failed
+             else "conditional" if citations or proposed else "all-matched")
+    return {"state": state, "unmatched": unmatched, "citations": citations, "proposed": proposed,
+            "failed": failed, "unaudited": unaudited}, warnings
 
 
 def _judged(env: dict, claim: str, usable: list[dict], passing: list[dict]) -> tuple[set, set]:
@@ -331,7 +362,7 @@ def _signed(env: dict, claim: str, usable: list[dict]) -> set[int]:
     for e in usable:
         kinds.setdefault(e["seq"], set()).add((e["kind"], Ledger.event_hash(e)))
     judgment_kind = {"statement": "statement_frozen", "fidelity": "fidelity", "informal_audit": "informal_audit",
-                     "waiver": "waiver", "retraction": "retraction"}
+                     "audit": "audit", "waiver": "waiver", "retraction": "retraction"}
     seqs = set()
     for entry in entries:
         if not isinstance(entry, dict) or entry.get("claim") != claim:
@@ -391,7 +422,8 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         statement = (statement or {}) | {"revised_by": revised_by}
     vacuity, vacuity_warnings = _vacuity(usable, signed, frozen[0]["artifact"] if frozen else None)
     warnings += vacuity_warnings
-    assumptions = _assumptions(usable, frozen[0]["artifact"] if frozen else None)
+    assumptions, assumption_warnings = _assumptions(usable, frozen[0]["artifact"] if frozen else None, signed)
+    warnings += assumption_warnings
     budget_stopped, abandoned = bool(of_kind("budget_stop")), bool(of_kind("abandon"))
     search = "budget-stopped" if budget_stopped else "abandoned" if abandoned else "active"
     polarities = {c["polarity"] for c in passing}
@@ -413,22 +445,28 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         missing += _NOT_YET
         if assumptions["state"] == "unknown":
             missing.append("binder enumeration")
-        if "negation" in judged_polarities and assumptions["state"] == "unmatched":
+        if assumptions["state"] != "unknown" and assumptions["unaudited"]:
+            missing.append("assumption audit")
+        if (assumptions["state"] == "unmatched"
+                or "negation" in judged_polarities and assumptions["state"] == "conditional"):
             missing.append("assumption match")
         if "claim" in judged_polarities and vacuity["state"] not in ("witnessed", "waived"):
             missing.append("vacuity witness")
         if fidelity["class"] == "unfaithful":
             blocked.append("unfaithful")
+        if assumptions["state"] == "audit-failed":
+            blocked.append("assumption fails cost audit")
 
     if {"claim", "negation"} <= polarities:
         headline = "conflict"
     elif rejected:
         headline = "judge-rejected"
     elif (judged_polarities == {"negation"} and not missing and fidelity["signed"]
+          and assumptions["state"] == "all-matched"
           and fidelity["class"] in ("faithful", "instance", "partial")):
         headline = "refuted-certified"
     elif (judged_polarities == {"claim"} and not missing and not blocked and fidelity["signed"]
-          and fidelity["class"] in ("faithful", "partial") and assumptions["state"] in ("all-matched", "unmatched")):
+          and fidelity["class"] in ("faithful", "partial") and assumptions["state"] in ("all-matched", "conditional")):
         if assumptions["state"] == "all-matched":
             headline = "established" if fidelity["class"] == "faithful" else "established(partial)"
         else:
@@ -457,13 +495,16 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         # Only closed values go in this line. Scope text is free text, so it stays in the axis.
         judged = f"{fidelity['class']}, {fidelity['provenance']}" if fidelity["class"] else "none"
         label = f"{'+'.join(sorted(polarities))}, fidelity: {judged}"
+    scope, citation = fidelity["scope"] if fidelity["class"] == "partial" else None, None
+    if headline == "conditional":
+        # Name every condition: citations, added assumptions, and a partial fidelity scope.
+        within = [f"within {fidelity['scope'] or 'scope not stated'}"] if fidelity["class"] == "partial" else []
+        scope = "; ".join(assumptions["proposed"] + within)
+        citation = ", ".join(assumptions["citations"] + assumptions["proposed"] + within) if assumptions["citations"] else None
     verdict, lean_status = compat(headline, kernel_passed=bool(passing), attempted=attempted, label=label,
                                   missing=tuple(missing), signed_audit=informal == "signed-audited",
                                   method=", ".join(sorted({c["method"] for c in certificates})) or None,
-                                  scope=fidelity["scope"] if fidelity["class"] == "partial" else None,
-                                  citation=", ".join(assumptions["citations"])
-                                  if headline == "conditional" and all(u["citation"] for u in assumptions["unmatched"])
-                                  else None)
+                                  scope=scope, cost_audit_passed=headline == "conditional", citation=citation)
 
     return {
         "claim": claim,

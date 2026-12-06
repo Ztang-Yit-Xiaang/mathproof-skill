@@ -81,9 +81,9 @@ class StatusTests(LedgerCase):
         self.assertEqual(s["headline"], "judged-unreviewed")
         self.assertEqual(s["axes"]["kernel"], "judged")
         self.assertEqual(s["verdict"], "UNVERIFIED")
-        self.assertEqual(s["missing"], ["statement signature", "fidelity signature", "assumption audit",
+        self.assertEqual(s["missing"], ["statement signature", "fidelity signature", "challenge", "dependency check",
                                         "binder enumeration", "vacuity witness"])
-        self.assertIn("missing: statement signature, fidelity signature, assumption audit, binder enumeration, "
+        self.assertIn("missing: statement signature, fidelity signature, challenge, dependency check, binder enumeration, "
                       "vacuity witness", s["lean_status"])
 
     def test_negation_needs_no_vacuity_witness(self):
@@ -91,7 +91,8 @@ class StatusTests(LedgerCase):
         self.ledger.append("check", CLAIM, check_data(self.proof, result="fail"), ACTOR)
         s = status(self.ledger, {"judged": [self.judged(polarity="negation", seq=2)]})
         self.assertEqual(s["headline"], "judged-unreviewed")
-        self.assertEqual(s["missing"], ["statement signature", "fidelity signature", "assumption audit", "binder enumeration"])
+        self.assertEqual(s["missing"], ["statement signature", "fidelity signature", "challenge", "dependency check",
+                                        "binder enumeration"])
 
     def test_judged_fail_is_judge_rejected(self):
         s = status(self.ledger, {"judged": [self.judged(result="fail")]})

@@ -46,7 +46,7 @@ class BindersLiveTests(unittest.TestCase):
                                                      "origin": "statement", "change": "add",
                                                      "binder": {"index": 2, "type": self.cited[2]["type"]}}, ACTOR)
         axis = derive_status(self.ledger.read(), "r/cited", {})["axes"]["assumptions"]
-        self.assertEqual((axis["state"], axis["citations"]), ("unmatched", ["Cited"]))
+        self.assertEqual((axis["state"], axis["citations"]), ("conditional", ["Cited"]))
 
     def test_library_classes_need_no_assumption_and_hypotheses_do(self):
         required = [b["type"] for b in self.invertible
