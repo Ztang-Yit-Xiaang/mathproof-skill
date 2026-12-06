@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 from . import gate, statement
+from .events import valid_binders
 from .ledger import Ledger
 
 MODES = ("satisfiable", "vacuous")
@@ -136,6 +137,21 @@ def _statement(ledger: Ledger, claim: str) -> dict:
 
 def goal(ledger: Ledger, claim: str, project: str | Path, runner=run_goal) -> dict:
     return runner(_statement(ledger, claim), project)
+
+
+def record_binders(ledger: Ledger, claim: str, project: str | Path, runner=run_goal) -> dict:
+    record = _statement(ledger, claim)
+    frozen = statement.frozen(ledger, claim)[0]
+    project = Path(project).resolve()
+    report = runner(record, project)
+    if not isinstance(report, dict) or not valid_binders(report.get("binders")):
+        raise WitnessError("the witness driver wrote malformed binders")
+    data = {"statement": frozen["data"]["artifact"],
+            "binders": [{k: b[k] for k in ("name", "type", "binder", "prop", "local_head")}
+                        for b in report["binders"]],
+            "tier": "local", "project": os.path.relpath(project)}
+    actor = {"context_id": os.environ.get("MATHPROOF_CONTEXT_ID", "unknown"), "role": "gate", "kind": "runner"}
+    return ledger.append("binders", claim, data, actor)
 
 
 def record_witness(ledger: Ledger, claim: str, file: str | Path, mode: str, project: str | Path,

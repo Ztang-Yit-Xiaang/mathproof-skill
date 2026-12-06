@@ -12,7 +12,10 @@ set to 0, so the witness is found among small types. A statement whose conclusio
 has no goal: its last hypothesis is the claim's real content, and it should be stated with `¬`.
 
 `goal` loads the compiled Challenge, with its extensions on so the goal prints with Mathlib's
-notation, and writes the goal and the binders. The printed goal is for the person or agent that
+notation, and writes the goal and the binders. Each binder has its name, printed type, binder kind
+(`explicit`, `implicit`, `strict-implicit`, `instance`), whether its type is a `Prop`, and
+`local_head`: whether its type is headed by a constant the Challenge defines, such as a class
+standing for a cited theorem. The printed goal is for the person or agent that
 writes the witness; nothing trusts it.
 
 `check` loads the compiled `Witness` module with extensions off, so nothing it defines can change
@@ -66,15 +69,21 @@ def goalOf (type : Expr) : MetaM (Expr × Array Json) :=
   forallTelescope type fun xs body => do
     if body.consumeMData.isConstOf ``False then
       throwError "the statement concludes False; state it with ¬ so its last hypothesis is not taken for a hypothesis"
+    let env ← getEnv
+    let challenge := env.getModuleIdx? `Challenge
     let mut binders := #[]
     for x in xs do
       let decl ← x.fvarId!.getDecl
+      -- The binder's type is headed by a constant the statement itself defines (a class or a
+      -- predicate of its preamble), not one from a pinned library.
+      let head := decl.type.consumeMData.getAppFn
+      let localHead := head.isConst && challenge.isSome && env.getModuleIdxFor? head.constName! == challenge
       let info := match decl.binderInfo with
         | .default => "explicit" | .implicit => "implicit"
         | .strictImplicit => "strict-implicit" | .instImplicit => "instance"
       binders := binders.push (Json.mkObj
         [("name", toJson (toString decl.userName.eraseMacroScopes)), ("type", toJson (toString (← ppExpr decl.type))),
-         ("binder", toJson info), ("prop", toJson (← isProp decl.type))])
+         ("binder", toJson info), ("prop", toJson (← isProp decl.type)), ("local_head", toJson localHead)])
     let goal ← xs.foldrM (init := mkConst ``True) fun x acc => do
       mkAppM ``Exists #[← mkLambdaFVars #[x] acc]
     return (explicitBinders goal, binders)

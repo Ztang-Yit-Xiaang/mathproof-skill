@@ -24,6 +24,7 @@ EXAMPLES = {
     "retraction": {"target_event": 3, "reason": "wrong artifact"},
     "statement_frozen": {"artifact": HASH},
     "witness": {"goal": "exists x, h x", "artifact": HASH},
+    "binders": {"statement": HASH, "binders": []},
     "waiver": {"what": "vacuity", "reason": "see note", "signature": "sig"},
     "audit": {"assumption": "h", "cost_axes": {}},
     "challenge": {"target": "main_theorem", "result": "no flaw", "runner_context": "ctx3"},
@@ -83,7 +84,8 @@ class EventTests(unittest.TestCase):
 
     def test_hash_fields_must_be_hashes(self):
         fields = {"check": ["artifact", "report_hash"], "fidelity": ["statement_hash"], "informal_proof": ["artifact"],
-                  "informal_audit": ["proof_hash"], "experiment": ["code_hash"], "statement_frozen": ["artifact"]}
+                  "informal_audit": ["proof_hash"], "experiment": ["code_hash"], "statement_frozen": ["artifact"],
+                  "binders": ["statement"]}
         for kind, names in fields.items():
             for name in names:
                 for bad in ([], {}, 1, "short", None):
@@ -93,6 +95,7 @@ class EventTests(unittest.TestCase):
         self.assertTrue(events.validate_event(event("experiment", {**EXAMPLES["experiment"], "violations": 5})))
         self.assertTrue(events.validate_event(event("fidelity", {**EXAMPLES["fidelity"], "rows": "x"})))
         self.assertTrue(events.validate_event(event("budget_stop", {"reason": "r", "open_items": "x"})))
+        self.assertTrue(events.validate_event(event("binders", {"statement": HASH, "binders": "x"})))
 
     def test_a_trailing_newline_does_not_pass_as_valid(self):
         self.assertTrue(events.validate_event(event("check", {**EXAMPLES["check"], "artifact": HASH + "\n"})))

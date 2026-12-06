@@ -249,6 +249,7 @@ class RefutedCertifiedTests(StatusCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.statement = self.ledger.append("statement_frozen", CLAIM, {"artifact": "e" * 64}, CLI)
+        self.ledger.append("binders", CLAIM, {"statement": "e" * 64, "binders": []}, GATE)
         self.negation = self.pass_check("negation")
 
     def fidelity(self, cls="faithful", scope=None):

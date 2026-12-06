@@ -170,6 +170,30 @@ class HeadlineTests(unittest.TestCase):
 
 
 class AxisTests(unittest.TestCase):
+    def test_a_local_instance_requires_a_match_even_when_it_is_not_a_prop(self):
+        binder = {"name": "inst", "type": "LocalClass", "binder": "instance", "prop": False, "local_head": True}
+        events = [ev("statement_frozen", {"artifact": A}), ev("binders", {"statement": A, "binders": [binder]})]
+        axis = derive(*events)["axes"]["assumptions"]
+        self.assertEqual(axis, {"state": "unmatched", "unmatched": [
+            {"index": 0, "name": "inst", "type": "LocalClass", "citation": True}], "citations": ["LocalClass"]})
+
+    def test_replacing_an_assumption_uses_its_latest_binder(self):
+        binder = {"name": "h", "type": "P", "binder": "explicit", "prop": True, "local_head": False}
+        events = [ev("statement_frozen", {"artifact": A}), ev("binders", {"statement": A, "binders": [binder]})]
+        data = {"text": "hypothesis", "standing": "given", "origin": "statement", "change": "add"}
+        events.append(ev("assumption", {**data, "binder": {"index": 0, "type": "P"}}))
+        self.assertEqual(derive(*events)["axes"]["assumptions"]["state"], "all-matched")
+        events.append(ev("assumption", data))
+        self.assertEqual(derive(*events)["axes"]["assumptions"]["state"], "unmatched")
+
+    def test_malformed_enumerations_are_skipped_before_the_first_valid_one(self):
+        malformed = [ev("binders", {"statement": A, "binders": binders}) for binders in ("x", [{"name": "h"}])]
+        events = [ev("statement_frozen", {"artifact": A}), *malformed]
+        self.assertEqual(derive(*events)["axes"]["assumptions"],
+                         {"state": "unknown", "unmatched": [], "citations": []})
+        events.append(ev("binders", {"statement": A, "binders": []}))
+        self.assertEqual(derive(*events)["axes"]["assumptions"]["state"], "all-matched")
+
     def test_informal_axis(self):
         self.assertEqual(derive(CREATED)["axes"]["informal"], "none")
         self.assertEqual(derive(PROOF)["axes"]["informal"], "drafted")

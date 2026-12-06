@@ -26,12 +26,13 @@ from .signature import SignatureError, payload as signature_payload, sign as sig
 from .statement import NEGATION_SUFFIX, StatementError, load as load_statement, record_statement
 from .status import derive_status
 from .triage import TriageError, triage
-from .witness import MODES, NoStatement, WitnessError, goal as witness_goal, record_witness
+from .witness import MODES, NoStatement, WitnessError, goal as witness_goal, record_binders, record_witness
 
 GATED_KINDS = frozenset({
     "check",
     "statement_frozen",
     "witness",
+    "binders",
     "challenge",
     "certificate",
     "signature",
@@ -164,6 +165,23 @@ def _cmd_witness_check(args: argparse.Namespace) -> int:
                       "result": data["result"], "problem": data["problem"], "goal": data["goal"],
                       "axioms": data["axioms"]}, ensure_ascii=False, indent=2))
     return 0 if data["result"] == "pass" else 1
+
+
+def _cmd_binders(args: argparse.Namespace) -> int:
+    try:
+        event = record_binders(_require_initialized_ledger(args.dir), args.claim, args.project)
+    except NoStatement as error:
+        return _fail(str(error))
+    except (WitnessError, OSError) as error:
+        print(f"environment error, nothing recorded: {' '.join(str(error).splitlines())}", file=sys.stderr)
+        return 2
+    binders = event["data"]["binders"]
+    if args.json:
+        print(json.dumps(binders, ensure_ascii=False, indent=2))
+    else:
+        for binder in binders:
+            print(f"{binder['name']} : {binder['type']} ({binder['binder']})")
+    return 0
 
 
 def _cmd_certify(args: argparse.Namespace) -> int:
@@ -582,11 +600,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Append an event to the ledger.",
         description=(
             "Append an event to the ledger. Note: gated kinds (check, statement_frozen, "
-            "witness, challenge, certificate) cannot be added by hand because only "
+            "witness, binders, challenge, certificate, signature) cannot be added by hand because only "
             "verification gates may record them."
         ),
         epilog=(
-            "Gated event kinds (check, statement_frozen, witness, challenge, certificate) "
+            "Gated event kinds (check, statement_frozen, witness, binders, challenge, certificate, signature) "
             "cannot be added by hand because only verification gates may record them."
         ),
     )
@@ -597,7 +615,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         metavar="K",
         help=(
-            "Event kind. Kinds check, statement_frozen, witness, challenge, certificate "
+            "Event kind. Kinds check, statement_frozen, witness, binders, challenge, certificate, signature "
             "cannot be added by hand because only verification gates may record them."
         ),
     )
@@ -639,6 +657,15 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--mode", required=True, choices=MODES, help="Prove the goal or its negation.")
             command.add_argument("file", metavar="FILE", help="Lean witness file.")
         command.set_defaults(handler=handler)
+
+    # binders
+    binders = subparsers.add_parser("binders", help="Record a frozen statement's binders for assumption matching.",
+                                   description="Record binders. Exit: 0 recorded, 1 no statement, 2 could not run.")
+    binders.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    binders.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
+    binders.add_argument("--project", required=True, metavar="DIR", help="Lean project with Mathlib.")
+    binders.add_argument("--json", action="store_true", help="Print the binders as JSON.")
+    binders.set_defaults(handler=_cmd_binders)
 
     # certify
     certificate = subparsers.add_parser("certify", help="Re-run and record a counterexample certificate.")

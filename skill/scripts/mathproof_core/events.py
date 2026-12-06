@@ -20,6 +20,7 @@ STATUS_BEARING_KINDS: dict[str, tuple[str, ...]] = {
     "retraction": ("target_event", "reason"),
     "statement_frozen": ("artifact",),
     "witness": ("goal", "artifact"),
+    "binders": ("statement", "binders"),
     "waiver": ("what", "reason", "signature"),
     "audit": ("assumption", "cost_axes"),
     "challenge": ("target", "result", "runner_context"),
@@ -58,8 +59,19 @@ _HASH_FIELDS = {
     "experiment": ("code_hash",),
     "statement_frozen": ("artifact",),
     "witness": ("artifact",),
+    "binders": ("statement",),
 }
-_LIST_FIELDS = {"experiment": ("violations",), "fidelity": ("rows",), "budget_stop": ("open_items",)}
+_LIST_FIELDS = {"experiment": ("violations",), "fidelity": ("rows",), "budget_stop": ("open_items",),
+                "binders": ("binders",)}
+
+
+def valid_binders(binders: object) -> bool:
+    """Whether these are the binder records written by the witness driver."""
+    return isinstance(binders, list) and all(
+        isinstance(b, dict) and type(b.get("name")) is str and type(b.get("type")) is str
+        and type(b.get("binder")) is str and b["binder"] in ("explicit", "implicit", "strict-implicit", "instance")
+        and type(b.get("prop")) is bool and type(b.get("local_head")) is bool
+        for b in binders)
 
 
 def _is_one_of(value: Any, allowed: set[str]) -> bool:

@@ -110,6 +110,9 @@ def render_report(ledger: Ledger, claim: str, env: dict | None = None) -> str:
               f"provenance `{fidelity['provenance']}`, signed: {'yes' if fidelity['signed'] else 'no'}",
               f"- Informal proof: `{axes['informal']}`",
               f"- Vacuity: `{axes['vacuity']['state']}`" + (f" — {axes['vacuity']['meaning']}" if axes['vacuity']['meaning'] else ""),
+              f"- Assumptions: `{axes['assumptions']['state']}`" + (" — unmatched: " + "; ".join(
+                  f"#{u['index']} {_text(u['type'])}" + (" (citation)" if u["citation"] else "")
+                  for u in axes["assumptions"]["unmatched"]) if axes["assumptions"]["unmatched"] else ""),
               f"- Experiments: {axes['computational']['runs']} runs, {axes['computational']['candidates']} candidate counterexamples",
               f"- Search: `{axes['search']}`", ""]
     if fidelity["scope"]:
