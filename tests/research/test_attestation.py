@@ -246,7 +246,7 @@ class StatusTests(Base):
         s = self.status(verified)
         self.assertEqual((s["axes"]["fidelity"]["provenance"], s["axes"]["fidelity"]["signed"]), ("signed-human", True))
         self.assertTrue(s["formal_statement"]["signed"])
-        self.assertEqual(s["missing"], ["assumption audit"])
+        self.assertEqual(s["missing"], ["assumption audit", "binder enumeration"])
         self.assertEqual(s["headline"], "judged-unreviewed")
         self.assertTrue(s["verdict"].startswith("UNVERIFIED"))
 

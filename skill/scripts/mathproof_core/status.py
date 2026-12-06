@@ -11,7 +11,8 @@ Three rules govern it (planning contract IF-claim-status-v2):
    from an attested judge report, and a signature only through `env["signed"]`, which
    `signature.verify` builds from signatures it checked against keys kept outside the ledger.
    Rows 3 to 5 also need the assumption audit for both polarities, which no task implements yet.
-   S2.4.T1.1 implements the vacuity witness gate for a proof; the strongest proof headline stays
+   Rows 4 and 5 are implemented, including vacuity witnesses and binder matching, but are unreachable
+   while the assumption audit (_NOT_YET) is missing. The strongest proof headline stays
    `judged-unreviewed`, and the verdict is never VALID or INVALID.
 2. A claim's statement never changes.
 3. A retraction needs authority at or above its target, so unsigned retractions and resolutions
@@ -25,10 +26,10 @@ from __future__ import annotations
 
 import re
 
-from .events import is_status_bearing, validate_event
+from .events import is_status_bearing, valid_binders, validate_event
 from .ledger import Ledger
 
-DERIVATION_VERSION = "m1-3"
+DERIVATION_VERSION = "m1-4"
 
 HEADLINES = (
     "conflict", "judge-rejected", "refuted-certified", "established", "established(partial)", "conditional",
@@ -227,6 +228,37 @@ def _vacuity(events: list[dict], signed: set[int], statement: str | None) -> tup
     return {"state": state, "meaning": meaning}, warnings
 
 
+def _assumptions(usable: list[dict], statement_artifact: str | None) -> dict:
+    binders = next((e["data"]["binders"] for e in usable if e["kind"] == "binders"
+                    and e["data"].get("statement") == statement_artifact
+                    and valid_binders(e["data"].get("binders"))), None)
+    if binders is None:
+        return {"state": "unknown", "unmatched": [], "citations": []}
+    active = {}
+    for event in usable:
+        if event["kind"] != "assumption":
+            continue
+        data = event["data"]
+        text = data["text"]
+        if not isinstance(text, str):
+            continue
+        if data["change"] == "remove":
+            active.pop(text, None)
+        else:
+            active[text] = data
+    unmatched = []
+    for index, binder in enumerate(binders):
+        citation = binder["binder"] == "instance" and binder["local_head"]
+        if not (binder["prop"] or citation):
+            continue
+        if any(isinstance(match := data.get("binder"), dict) and type(match.get("index")) is int
+               and match["index"] == index and match.get("type") == binder["type"] for data in active.values()):
+            continue
+        unmatched.append({"index": index, "name": binder["name"], "type": binder["type"], "citation": citation})
+    return {"state": "unmatched" if unmatched else "all-matched", "unmatched": unmatched,
+            "citations": [u["type"] for u in unmatched if u["citation"]]}
+
+
 def _judged(env: dict, claim: str, usable: list[dict], passing: list[dict]) -> tuple[set, set]:
     """The passing local checks of this claim the authoritative judge accepted, and those it rejected.
 
@@ -313,8 +345,8 @@ def _signed(env: dict, claim: str, usable: list[dict]) -> set[int]:
 
 
 def derive_status(events: list[dict], claim: str, env: dict) -> dict:
-    """Derive a claim's status. Only `env["judged"]` and `env["signed"]` can raise it above local, and
-    only an authoritative refutation with every gate met gives refuted-certified."""
+    """Derive a claim's status. Only `env["judged"]` and `env["signed"]` can raise it above local,
+    and a proof or refutation needs every gate met to become established or refuted-certified."""
     env = env or {}
     usable, ignored = usable_events(events, claim)
     signed = _signed(env, claim, usable)
@@ -359,6 +391,7 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         statement = (statement or {}) | {"revised_by": revised_by}
     vacuity, vacuity_warnings = _vacuity(usable, signed, frozen[0]["artifact"] if frozen else None)
     warnings += vacuity_warnings
+    assumptions = _assumptions(usable, frozen[0]["artifact"] if frozen else None)
     budget_stopped, abandoned = bool(of_kind("budget_stop")), bool(of_kind("abandon"))
     search = "budget-stopped" if budget_stopped else "abandoned" if abandoned else "active"
     polarities = {c["polarity"] for c in passing}
@@ -378,6 +411,10 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         if not fidelity["signed"]:
             missing.append("fidelity signature")
         missing += _NOT_YET
+        if assumptions["state"] == "unknown":
+            missing.append("binder enumeration")
+        if "negation" in judged_polarities and assumptions["state"] == "unmatched":
+            missing.append("assumption match")
         if "claim" in judged_polarities and vacuity["state"] not in ("witnessed", "waived"):
             missing.append("vacuity witness")
         if fidelity["class"] == "unfaithful":
@@ -390,6 +427,12 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
     elif (judged_polarities == {"negation"} and not missing and fidelity["signed"]
           and fidelity["class"] in ("faithful", "instance", "partial")):
         headline = "refuted-certified"
+    elif (judged_polarities == {"claim"} and not missing and not blocked and fidelity["signed"]
+          and fidelity["class"] in ("faithful", "partial") and assumptions["state"] in ("all-matched", "unmatched")):
+        if assumptions["state"] == "all-matched":
+            headline = "established" if fidelity["class"] == "faithful" else "established(partial)"
+        else:
+            headline = "conditional"
     elif judged:
         headline = "judged-unreviewed"
     elif kernel == "passed-local":
@@ -417,7 +460,10 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
     verdict, lean_status = compat(headline, kernel_passed=bool(passing), attempted=attempted, label=label,
                                   missing=tuple(missing), signed_audit=informal == "signed-audited",
                                   method=", ".join(sorted({c["method"] for c in certificates})) or None,
-                                  scope=fidelity["scope"] if fidelity["class"] == "partial" else None)
+                                  scope=fidelity["scope"] if fidelity["class"] == "partial" else None,
+                                  citation=", ".join(assumptions["citations"])
+                                  if headline == "conditional" and all(u["citation"] for u in assumptions["unmatched"])
+                                  else None)
 
     return {
         "claim": claim,
@@ -427,7 +473,7 @@ def derive_status(events: list[dict], claim: str, env: dict) -> dict:
         "verdict": verdict,
         "lean_status": lean_status,
         "axes": {"kernel": kernel, "fidelity": fidelity, "informal": informal,
-                 "computational": computational, "search": search, "vacuity": vacuity},
+                 "computational": computational, "search": search, "vacuity": vacuity, "assumptions": assumptions},
         "missing": missing,
         "blocked": blocked,
         "warnings": warnings,

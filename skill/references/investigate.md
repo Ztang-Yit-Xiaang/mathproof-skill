@@ -137,6 +137,26 @@ python3 scripts/mathproof.py sign --dir <dir> --event <waiver seq> --key ~/.ssh/
 
 The waiver counts only when authoritative verification verifies its signature, as described in "Signing judgments". It makes the axis `waived`, meaning no witness was supplied. An unsigned waiver changes nothing. With no passing witness or signed waiver, the axis is `unknown`. Only `witnessed` or `waived` clears the witness gate of a judged proof; the assumption audit remains missing.
 
+## Binders and assumptions
+
+Record the first frozen statement's binders with:
+
+```bash
+python3 scripts/mathproof.py binders --dir <dir> --claim inv/c1 --project <lean-project> --json
+```
+
+Every Prop binder must match a recorded assumption because it is a hypothesis. An instance binder whose type has a head defined in the statement's preamble must also match: a local class can stand for a cited theorem. Data binders and library instances need no match. Each binder records its name, printed type, binder kind, `prop`, and `local_head`. The first well-formed enumeration for the first frozen statement stands. This is the local tier, like witnesses.
+
+Add an assumption with `event add --kind assumption`. Its `binder` field is `{"index": i, "type": "<printed type>"}`, where `i` is the zero-based binder index and the type must match exactly. For example:
+
+```bash
+python3 scripts/mathproof.py event add --dir <dir> --claim inv/c1 --kind assumption --data '{"text": "n is positive", "standing": "hypothesis", "origin": "statement", "change": "add", "binder": {"index": 1, "type": "0 < n"}}'
+```
+
+Assumptions are active by `text`: `change: "remove"` removes that text; another change adds or replaces it. Only active assumptions match. The assumptions axis is `unknown`, `all-matched`, or `unmatched`; the report lists unmatched required binders and marks local instances as citations.
+
+For a judged claim, `unknown` adds `binder enumeration` to the missing gates. Once every other gate is met, a judged proof with all binders matched becomes `established` (or `established(partial)` for partial fidelity). With unmatched binders it becomes `conditional`: if every unmatched binder is a citation, the verdict names their types; otherwise it stays `UNVERIFIED`, blocked on the cost audit. A refutation needs every required binder matched, or it misses `assumption match`. The assumption audit is still missing, so nothing reaches `VALID` or `INVALID` yet.
+
 ## Fresh contexts
 
 To have a proof audited or challenged by an agent that did not write it, start that agent with `agent run --dir <dir> --role <role> --prompt-file <file> [--tools Read,Grep] [--model M] [--claim <id>]`. It runs `claude -p` in a new empty directory with no settings, MCP servers, saved session, or tools beyond those listed. The runner, not the agent, picks a new context id, passes it to the agent as `MATHPROOF_CONTEXT_ID`, and records an `agent_run` event with the context id, model, prompt hash, and the agent's output stored as an artifact. That record shows which process ran, not who may be trusted, so it carries no status, and it cannot be added by hand. Exit 0 means the agent finished, 1 that it failed or timed out (still recorded), and 2 that it could not start (nothing recorded).
@@ -152,7 +172,7 @@ Add these with `event add --dir <dir> --claim <id> --kind <kind> --data '<json>'
 | `fidelity` | `statement_hash` (the Lean file's hash), `rows` (a list of objects with `informal`, `formal`, and `match`, which is the fidelity table), `class` (`faithful`, `instance`, `partial`, `unfaithful`), `direction`, `judge`, `scope_note` |
 | `informal_proof` | `artifact`, `author_context` |
 | `informal_audit` | `proof_hash`, `result` (`no-flaw` or `flaw`), `auditor` |
-| `assumption` | `text`, `standing`, `origin`, `change` |
+| `assumption` | `text`, `standing`, `origin`, `change`, `binder` (optional index and printed type) |
 | `budget_stop` | `reason`, `open_items` (a list) |
 | `abandon` | `reason` |
 | `note`, or any kind you invent | anything except a `status` field. A `text` field is shown in the report as an unverified note |

@@ -162,6 +162,29 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(cli.main(["witness", "check", *self.args, "--mode", "satisfiable", "W.lean"]), rc)
             self.assertEqual(json.loads(output.getvalue()), {"claim": "inv/c1", "seq": 2, **event["data"]})
 
+    def test_binders_cli_prints_binders_or_json(self):
+        binders = [{"name": "h", "type": "P", "binder": "implicit", "prop": True, "local_head": False}]
+        event = {"data": {"binders": binders}}
+        for flags in ([], ["--json"]):
+            output = io.StringIO()
+            with self.subTest(flags=flags), patch.object(cli, "record_binders", return_value=event) as record, \
+                    redirect_stdout(output):
+                self.assertEqual(cli.main(["binders", *self.args, *flags]), 0)
+            self.assertEqual(record.call_args.args[1:], ("inv/c1", self.tmp.name))
+            if flags:
+                self.assertEqual(json.loads(output.getvalue()), binders)
+            else:
+                self.assertEqual(output.getvalue(), "h : P (implicit)\n")
+
+    def test_binders_cli_reports_environment_errors(self):
+        for target, error in (("record_binders", witness.WitnessError("bad report")),
+                              ("record_binders", OSError("cannot write")),
+                              ("_require_initialized_ledger", OSError("cannot read"))):
+            with self.subTest(target=target, error=error), patch.object(cli, target, side_effect=error), \
+                    redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(cli.main(["binders", *self.args]), 2)
+                self.assertIn(f"environment error, nothing recorded: {error}", errors.getvalue())
+
     def test_exhausted_budget_refuses_a_check_before_the_runner(self):
         """`witness goal` records nothing and is not an attempt, so only `check` is refused."""
         set_budget(self.ledger, attempts=1, wall_seconds=0)
@@ -172,6 +195,37 @@ class CliTests(unittest.TestCase):
                 self.assertIn("budget exhausted", errors.getvalue())
                 goal.assert_not_called()
                 check.assert_not_called()
+
+
+class BinderRecordTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.project = Path(self.tmp.name).resolve()
+        self.ledger = Ledger.init(self.project / "ledger")
+        actor = {"context_id": "t", "role": "cli", "kind": "self-declared"}
+        self.ledger.append("claim_created", "inv/c1", {"text": "A claim.", "kind": "theorem"}, actor)
+        statement.record_statement(self.ledger, "inv/c1", "foo", "True", project=self.project, actor=actor,
+                                   compiler=lambda record, project: {"type": "True", "defined_in_statement": []})
+        self.binder = {"name": "h", "type": "P", "binder": "explicit", "prop": True, "local_head": False}
+
+    def test_recording_keeps_only_the_five_binder_fields(self):
+        binders = [{**self.binder, "binder": kind, "extra": "discard"}
+                   for kind in ("explicit", "implicit", "strict-implicit", "instance")]
+        event = witness.record_binders(self.ledger, "inv/c1", self.project,
+                                       runner=lambda record, project: {"binders": binders})
+        self.assertEqual(event["data"]["binders"], [{k: v for k, v in b.items() if k != "extra"} for b in binders])
+        self.assertTrue(all(b["extra"] == "discard" for b in binders))
+
+    def test_malformed_reports_never_append_an_event(self):
+        before = self.ledger.read()
+        bad_reports = [None, [], {}, {"binders": None}, {"binders": [None]}]
+        for key, value in (("name", 0), ("type", 0), ("binder", []), ("prop", 1), ("local_head", 0)):
+            bad_reports.append({"binders": [{**self.binder, key: value}]})
+        for report in bad_reports:
+            with self.subTest(report=report), self.assertRaises(witness.WitnessError):
+                witness.record_binders(self.ledger, "inv/c1", self.project, runner=lambda record, project: report)
+        self.assertEqual(self.ledger.read(), before)
 
 
 if __name__ == "__main__":

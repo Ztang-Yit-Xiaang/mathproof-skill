@@ -19,7 +19,7 @@ from _paths import ROOT
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_gate_logic", "test_report", "test_replay_stub",
           "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
-          "test_research_library", "test_vacuity"]
+          "test_research_library", "test_vacuity", "test_assumption_match"]
 
 MUTANTS = {
     "status.py": [
@@ -109,6 +109,14 @@ MUTANTS = {
         ('        blocked.append("vacuous hypotheses")', "        pass"),
         ('            blocked.append("unfaithful")', "            pass"),
         ('    if rejected:\n        kernel = "judge-rejected"', '    if False:\n        kernel = "judge-rejected"'),
+        # S2.4.T1.2 assumption-matching mutants
+        ('citation = binder["binder"] == "instance" and binder["local_head"]', 'citation = binder["binder"] == "instance"'),
+        ('and match["index"] == index and match.get("type") == binder["type"]', 'and match["index"] == index'),
+        ('if "negation" in judged_polarities and assumptions["state"] == "unmatched":', "if False:"),
+        ('        if assumptions["state"] == "unknown":\n            missing.append("binder enumeration")\n', ""),
+        ('if headline == "conditional" and all(u["citation"] for u in assumptions["unmatched"])',
+         'if headline == "conditional"'),
+        ('            headline = "conditional"', '            headline = "established"'),
     ],
     "ledger.py": [
         ('if event["prev"] != expected_prev:', "if False:"),
@@ -126,6 +134,7 @@ MUTANTS = {
         ("not _CLAIM_RE.fullmatch(claim)", "not _CLAIM_RE.match(claim)"),
         ("if not _storable(event):", "if False:"),
         ('if "status" in data:', 'if "status" in data and kind != "bridge":'),
+        ('and type(b.get("prop")) is bool', 'and isinstance(b.get("prop"), int)'),
     ],
     "gate.py": [
         ('if declaration.get("name") == decl:', 'if str(declaration.get("name")).endswith(decl):'),
