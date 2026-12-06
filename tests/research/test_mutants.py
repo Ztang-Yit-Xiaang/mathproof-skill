@@ -19,7 +19,7 @@ from _paths import ROOT
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_gate_logic", "test_report", "test_replay_stub",
           "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
-          "test_research_library"]
+          "test_research_library", "test_vacuity"]
 
 MUTANTS = {
     "status.py": [
@@ -100,7 +100,13 @@ MUTANTS = {
         ("    elif rejected:\n        headline = \"judge-rejected\"\n", ""),
         ('        headline = "judged-unreviewed"', '        headline = "established"'),
         ('            missing.append("vacuity witness")', "            pass"),
-        ('if "claim" in {polarity for _, _, polarity in judged}:', "if True:"),
+        ('if "claim" in judged_polarities and vacuity["state"] not in ("witnessed", "waived"):',
+         'if vacuity["state"] not in ("witnessed", "waived"):'),
+        # S2.4.T1.1 vacuity mutants
+        ('and data.get("result") == "pass"', 'and data.get("result") in ("pass", "fail")'),
+        ('and data["statement"] == statement}', '}'),
+        ('    elif any(e["seq"] in signed for e in waivers):', '    elif waivers:'),
+        ('        blocked.append("vacuous hypotheses")', "        pass"),
         ('            blocked.append("unfaithful")', "            pass"),
         ('    if rejected:\n        kernel = "judge-rejected"', '    if False:\n        kernel = "judge-rejected"'),
     ],
@@ -237,7 +243,7 @@ MUTANTS = {
         ("if not isinstance(item, dict) or not all(isinstance(v, str) for v in item.values()):", "if False:"),
         ('if not isinstance(entry, dict) or entry.get("name") != record["name"]:', "if not isinstance(entry, dict):"),
         ("str(first), str(second)]", "str(second), str(first)]"),
-        ('if rc != 0:\n            raise StatementError("the binding check failed: "', 'if False:\n            raise StatementError("the binding check failed: "'),
+        ('if rc != 0:\n        raise StatementError("the binding check failed: "', 'if False:\n        raise StatementError("the binding check failed: "'),
         ("if not _printable(preamble) or not _printable(prop):", "if False:"),
         ('if data.get("name") != record["name"] or data.get("revises") != record.get("revises"):', "if False:"),
         ('if extra or not isinstance(raw.get("claim"), str):', "if False:"),
