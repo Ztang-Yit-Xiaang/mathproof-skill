@@ -315,6 +315,13 @@ class ProofGateTests(GateCase):
         self.assertEqual(status["verdict"], "UNVERIFIED")
         self.assertIn("cost audit", status["lean_status"])
 
+    def test_a_citation_is_not_named_while_a_hypothesis_is_also_unmatched(self):
+        env = self.proof()
+        status = self.stubbed(env)
+        self.assertEqual(status["axes"]["assumptions"]["citations"], ["Cited"])
+        self.assertEqual((status["headline"], status["verdict"]), ("conditional", "UNVERIFIED"))
+        self.assertIn("cost audit", status["lean_status"])
+
     def test_the_assumption_audit_still_blocks_everything_for_now(self):
         env = self.proof()
         self.match_all()
