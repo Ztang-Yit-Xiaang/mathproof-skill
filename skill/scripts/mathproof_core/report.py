@@ -116,7 +116,10 @@ def render_report(ledger: Ledger, claim: str, env: dict | None = None) -> str:
               + (" — failed: " + "; ".join(f"{_text(f['assumption'])} ({_text(', '.join(f['axes']))})"
                                            for f in axes["assumptions"]["failed"]) if axes["assumptions"]["failed"] else "")
               + (" — proposed: " + "; ".join(_text(p) for p in axes["assumptions"]["proposed"])
-                 if axes["assumptions"]["proposed"] else ""),
+                 if axes["assumptions"]["proposed"] else "")
+              + (" — symbols: " + "; ".join(
+                  f"{_text(s['symbol'])} {_text(s['kind'])} ({_text(s['assumption'])})"
+                  for s in axes["assumptions"]["symbols"]) if axes["assumptions"]["symbols"] else ""),
               f"- Experiments: {axes['computational']['runs']} runs, {axes['computational']['candidates']} candidate counterexamples",
               f"- Search: `{axes['search']}`", ""]
     if fidelity["scope"]:

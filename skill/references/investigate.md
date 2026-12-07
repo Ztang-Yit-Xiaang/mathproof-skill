@@ -168,6 +168,8 @@ python3 scripts/mathproof.py sign --dir <dir> --event <audit seq> --key ~/.ssh/m
 
 An audit counts only with a verified signature, for an active assumption that matches a required binder. It must come after that assumption's latest add or replacement. Changing an assumption requires a new audit. The latest counting signed audit decides; a later unsigned audit changes nothing. An audit passes when no axis is `fail` and both `consistency` and `non-circularity` are `pass`. The other axes may be `not-applicable`.
 
+**Symbol ledger.** An audit may optionally include `symbols`, a list such as `[{"symbol": "κ", "definition": "κ is the condition number of A", "domain": "real numbers", "scope": "hypotheses"}]`. Each entry has exactly these four keys. Symbol, definition, and domain are non-empty strings; scope is `hypotheses` or `proof`. Status reads only the latest counting signed audit of each matched assumption, whether it passes or fails. A symbol with multiple entries is `shadowed` if its scopes include both hypotheses and proof, or `reused` if they share one scope. Flags are warnings listed on the assumptions axis and in the report. They change no state, gate, blocker, or headline; the auditor judges the cost on the seven axes.
+
 A signed waiver with `what: "assumption audit"` covers missing audits of given assumptions only. It never covers an assumption whose `standing` is `proposed`, and never overrides a failing audit. An unsigned waiver changes nothing and produces a warning. If a deciding audit passes consistency but a vacuity proof also passes, status warns about that conflict. The vacuity blocker stands.
 
 The assumptions axis uses these states, in this order:
@@ -178,7 +180,7 @@ The assumptions axis uses these states, in this order:
 - `conditional`: citations are unmatched or matched assumptions are proposed. A judged refutation misses `assumption match`.
 - `all-matched`: every required binder is matched, with no proposed assumption or failed audit.
 
-In every state except `unknown`, any matched assumption without a counting audit or applicable waiver adds `assumption audit` to a judged claim's missing gates. The report lists failed assumptions with their non-passing axes and names proposed assumptions. The challenge and dependency check are not built, so nothing reaches `VALID` or `INVALID` yet. Status derivation is version `m1-5`.
+In every state except `unknown`, any matched assumption without a counting audit or applicable waiver adds `assumption audit` to a judged claim's missing gates. The report lists failed assumptions with their non-passing axes and names proposed assumptions. The challenge and dependency check are not built, so nothing reaches `VALID` or `INVALID` yet. Status derivation is version `m1-6`.
 
 ## Fresh contexts
 

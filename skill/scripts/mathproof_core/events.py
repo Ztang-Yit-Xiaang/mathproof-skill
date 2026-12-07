@@ -213,6 +213,18 @@ def validate_event(event: Any) -> list[str]:
                                 errors.append(f"audit.cost_axes.{axis}.result must be pass, fail, or not-applicable")
                             elif "note" in value and not isinstance(value["note"], str):
                                 errors.append(f"audit.cost_axes.{axis}.note must be a string")
+                    if "symbols" in data:
+                        symbols = data["symbols"]
+                        if not isinstance(symbols, list):
+                            errors.append("audit.symbols must be a list")
+                        elif not all(
+                            isinstance(entry, dict) and set(entry) == {"symbol", "definition", "domain", "scope"}
+                            and all(isinstance(entry[name], str) and entry[name]
+                                    for name in ("symbol", "definition", "domain"))
+                            and _is_one_of(entry["scope"], {"hypotheses", "proof"})
+                            for entry in symbols):
+                            errors.append("audit.symbols entries need exactly symbol, definition, domain, scope, "
+                                          "with non-empty text and hypotheses or proof scope")
 
                 elif kind == "experiment":
                     if not _is_one_of(data.get("outcome"), _EXPERIMENT_OUTCOMES):

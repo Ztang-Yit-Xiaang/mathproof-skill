@@ -88,7 +88,7 @@ class RecordTests(AuditCase):
         self.assertEqual(signature.SIGNABLE["audit"], "audit")
 
     def test_derivation_version(self):
-        self.assertEqual(status_module.DERIVATION_VERSION, "m1-5")
+        self.assertEqual(status_module.DERIVATION_VERSION, "m1-6")
 
     def test_only_unbuilt_gates_remain_not_yet(self):
         self.assertEqual(status_module._NOT_YET, ("challenge", "dependency check"))

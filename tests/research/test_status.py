@@ -177,7 +177,7 @@ class AxisTests(unittest.TestCase):
         axis = derive(*events)["axes"]["assumptions"]
         self.assertEqual(axis, {"state": "conditional", "unmatched": [
             {"index": 0, "name": "inst", "type": "LocalClass", "citation": True}], "citations": ["LocalClass"],
-            "proposed": [], "failed": [], "unaudited": []})
+            "proposed": [], "failed": [], "unaudited": [], "symbols": []})
 
     def test_replacing_an_assumption_uses_its_latest_binder(self):
         binder = {"name": "h", "type": "P", "binder": "explicit", "prop": True, "local_head": False}
@@ -193,7 +193,7 @@ class AxisTests(unittest.TestCase):
         events = [ev("statement_frozen", {"artifact": A}), *malformed]
         self.assertEqual(derive(*events)["axes"]["assumptions"],
                          {"state": "unknown", "unmatched": [], "citations": [], "proposed": [], "failed": [],
-                          "unaudited": []})
+                          "unaudited": [], "symbols": []})
         events.append(ev("binders", {"statement": A, "binders": []}))
         self.assertEqual(derive(*events)["axes"]["assumptions"]["state"], "all-matched")
 

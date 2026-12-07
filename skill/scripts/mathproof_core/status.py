@@ -28,7 +28,7 @@ import re
 from .events import COST_AXES, is_status_bearing, valid_binders, validate_event
 from .ledger import Ledger
 
-DERIVATION_VERSION = "m1-5"
+DERIVATION_VERSION = "m1-6"
 
 HEADLINES = (
     "conflict", "judge-rejected", "refuted-certified", "established", "established(partial)", "conditional",
@@ -236,7 +236,7 @@ def _assumptions(usable: list[dict], statement_artifact: str | None, signed: set
                     and valid_binders(e["data"].get("binders"))), None)
     if binders is None:
         return {"state": "unknown", "unmatched": [], "citations": [], "proposed": [], "failed": [],
-                "unaudited": []}, warnings
+                "unaudited": [], "symbols": []}, warnings
     active = {}
     for event in usable:
         if event["kind"] != "assumption":
@@ -262,7 +262,7 @@ def _assumptions(usable: list[dict], statement_artifact: str | None, signed: set
             continue
         unmatched.append({"index": index, "name": binder["name"], "type": binder["type"], "citation": citation})
     citations = [u["type"] for u in unmatched if u["citation"]]
-    proposed, failed, unaudited = [], [], []
+    proposed, failed, unaudited, symbols = [], [], [], []
     waived = any(e["seq"] in signed for e in waivers)
     consistent = False
     for assumption in matched:
@@ -282,12 +282,22 @@ def _assumptions(usable: list[dict], statement_artifact: str | None, signed: set
         if (any(axes[axis]["result"] == "fail" for axis in COST_AXES)
                 or any(axes[axis]["result"] != "pass" for axis in ("consistency", "non-circularity"))):
             failed.append({"assumption": text, "axes": [axis for axis in COST_AXES if axes[axis]["result"] != "pass"]})
+        by_symbol = {}
+        for entry in audit["data"].get("symbols", []):
+            by_symbol.setdefault(entry["symbol"], []).append(entry)
+        for symbol, entries in by_symbol.items():
+            if len(entries) < 2:
+                continue
+            kind = "shadowed" if {e["scope"] for e in entries} == {"hypotheses", "proof"} else "reused"
+            symbols.append({"assumption": text, "symbol": symbol, "kind": kind,
+                            "definitions": [e["definition"] for e in entries]})
+            warnings.append(f"symbol {symbol} is {kind} in the audit of {text}")
     if consistent and _vacuity(usable, signed, statement_artifact)[0]["state"] == "vacuous":
         warnings.append("a signed cost audit passes consistency, but a vacuity proof passed")
     state = ("unmatched" if any(not u["citation"] for u in unmatched) else "audit-failed" if failed
              else "conditional" if citations or proposed else "all-matched")
     return {"state": state, "unmatched": unmatched, "citations": citations, "proposed": proposed,
-            "failed": failed, "unaudited": unaudited}, warnings
+            "failed": failed, "unaudited": unaudited, "symbols": symbols}, warnings
 
 
 def _judged(env: dict, claim: str, usable: list[dict], passing: list[dict]) -> tuple[set, set]:
