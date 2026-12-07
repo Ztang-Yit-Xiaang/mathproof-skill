@@ -19,7 +19,7 @@ from _paths import ROOT
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_gate_logic", "test_report", "test_replay_stub",
           "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
-          "test_research_library", "test_vacuity", "test_assumption_match", "test_cost_audit"]
+          "test_research_library", "test_vacuity", "test_assumption_match", "test_cost_audit", "test_symbol_ledger"]
 
 MUTANTS = {
     "status.py": [
@@ -117,6 +117,11 @@ MUTANTS = {
         ('        if assumptions["state"] == "audit-failed":\n            blocked.append("assumption fails cost audit")\n', ''),
         ('_NOT_YET = ("challenge", "dependency check")', '_NOT_YET = ()'),
         ('else "conditional" if citations or proposed else "all-matched"', 'else "conditional" if citations else "all-matched"'),
+        # S2.4.T1.4 symbol-ledger mutants
+        ('            if len(entries) < 2:', '            if len(entries) < 1:'),
+        ('kind = "shadowed" if {e["scope"] for e in entries} == {"hypotheses", "proof"} else "reused"', 'kind = "reused"'),
+        ('            warnings.append(f"symbol {symbol} is {kind} in the audit of {text}")\n', ''),
+        ('"definitions": [e["definition"] for e in entries]}', '"definitions": [entries[0]["definition"]]}'),
         # S2.4.T1.2 assumption-matching mutants
         ('citation = binder["binder"] == "instance" and binder["local_head"]', 'citation = binder["binder"] == "instance"'),
         ('\n                   and match.get("type") == binder["type"]]', ']'),
@@ -138,6 +143,9 @@ MUTANTS = {
         ("if target.exists() and self.artifact_hash(target.read_bytes()) == digest:", "if target.exists():"),
     ],
     "events.py": [
+        # S2.4.T1.4 symbol-ledger validation
+        ('and _is_one_of(entry["scope"], {"hypotheses", "proof"})', ''),
+        ('all(isinstance(entry[name], str) and entry[name]\n', 'all(isinstance(entry[name], str)\n'),
         ("_HEX64_RE.fullmatch(prev)", "_HEX64_RE.match(prev)"),
         ("not _CLAIM_RE.fullmatch(claim)", "not _CLAIM_RE.match(claim)"),
         ("if not _storable(event):", "if False:"),
