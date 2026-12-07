@@ -26,7 +26,7 @@ EXAMPLES = {
     "witness": {"goal": "exists x, h x", "artifact": HASH},
     "binders": {"statement": HASH, "binders": []},
     "waiver": {"what": "vacuity", "reason": "see note", "signature": "sig"},
-    "audit": {"assumption": "h", "cost_axes": {}},
+    "audit": {"assumption": "h", "cost_axes": {axis: {"result": "pass"} for axis in events.COST_AXES}},
     "challenge": {"target": "main_theorem", "result": "no flaw", "runner_context": "ctx3"},
     "certificate": {"certificate": {}},
     "dependency": {"from": "a/b", "to": "a/c", "source_hash": HASH},
@@ -139,6 +139,13 @@ class EventTests(unittest.TestCase):
     def test_informal_audit_result_is_closed(self):
         self.assertTrue(events.validate_event(event("informal_audit", {**EXAMPLES["informal_audit"], "result": "fine"})))
         self.assertEqual(events.validate_event(event("informal_audit", {**EXAMPLES["informal_audit"], "result": "flaw"})), [])
+
+    def test_cost_audit_text_and_notes_must_be_strings(self):
+        for bad in (None, 1, [], {}):
+            with self.subTest(value=bad):
+                self.assertTrue(events.validate_event(event("audit", {**EXAMPLES["audit"], "assumption": bad})))
+                axes = {**EXAMPLES["audit"]["cost_axes"], "scope": {"result": "pass", "note": bad}}
+                self.assertTrue(events.validate_event(event("audit", {"assumption": "h", "cost_axes": axes})))
 
     def test_check_requires_exact_target_and_known_polarity(self):
         for field in ("target_decl", "polarity", "artifact", "result"):

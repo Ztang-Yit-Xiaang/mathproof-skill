@@ -112,7 +112,11 @@ def render_report(ledger: Ledger, claim: str, env: dict | None = None) -> str:
               f"- Vacuity: `{axes['vacuity']['state']}`" + (f" — {axes['vacuity']['meaning']}" if axes['vacuity']['meaning'] else ""),
               f"- Assumptions: `{axes['assumptions']['state']}`" + (" — unmatched: " + "; ".join(
                   f"#{u['index']} {_text(u['type'])}" + (" (citation)" if u["citation"] else "")
-                  for u in axes["assumptions"]["unmatched"]) if axes["assumptions"]["unmatched"] else ""),
+                  for u in axes["assumptions"]["unmatched"]) if axes["assumptions"]["unmatched"] else "")
+              + (" — failed: " + "; ".join(f"{_text(f['assumption'])} ({_text(', '.join(f['axes']))})"
+                                           for f in axes["assumptions"]["failed"]) if axes["assumptions"]["failed"] else "")
+              + (" — proposed: " + "; ".join(_text(p) for p in axes["assumptions"]["proposed"])
+                 if axes["assumptions"]["proposed"] else ""),
               f"- Experiments: {axes['computational']['runs']} runs, {axes['computational']['candidates']} candidate counterexamples",
               f"- Search: `{axes['search']}`", ""]
     if fidelity["scope"]:

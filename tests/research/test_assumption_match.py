@@ -10,13 +10,15 @@ An assumption event names the binder it records with `binder: {"index": i, "type
 only while active (added and not removed) and only if T is the binder's printed type.
 
 The assumptions axis reads `unknown` (no binders recorded for the frozen statement), `all-matched`,
-or `unmatched` with the unmatched binders, citations marked. A judged claim with no binders recorded
-misses "binder enumeration". With every other gate met, a judged proof is `established` (or
-`established(partial)`) when all binders are matched, and `conditional` otherwise: naming the
-citation when only local classes are unmatched, and blocked on the cost audit when a hypothesis is.
-A refutation with an unmatched binder misses "assumption match". The assumption audit is still always
-missing (S2.4.T1.3), so the headline tests stub it as met by emptying `status._NOT_YET`, as
-test_certify does for refuted-certified.
+`conditional` (only citations unmatched), or `unmatched` with the unmatched binders, citations marked
+(S2.4.T1.3 adds `audit-failed` and proposed assumptions; see test_cost_audit). A judged claim with no
+binders recorded misses "binder enumeration". With every other gate met, a judged proof is
+`established` (or `established(partial)`) when all binders are matched, and `conditional`, naming the
+citation, when only local classes are unmatched. An unmatched hypothesis misses "assumption match"
+for either polarity, as does an unmatched citation for a refutation. The challenge and dependency
+gates are still always missing, so the headline tests stub them as met by emptying
+`status._NOT_YET`, as test_certify does for refuted-certified. GateCase signs a waiver of the cost
+audit, which covers given assumptions.
 """
 
 import json
@@ -170,7 +172,7 @@ class AxisTests(Case):
         self.record()
         self.assume(3)
         axis = self.axis()
-        self.assertEqual(axis["state"], "unmatched")
+        self.assertEqual(axis["state"], "conditional")
         self.assertEqual(axis["citations"], ["Cited"])
         self.assertEqual([u["index"] for u in axis["unmatched"]], [0])
 
@@ -234,6 +236,9 @@ class GateCase(Case):
     def setUp(self):
         super().setUp()
         self.signed = [self.sign(self.statement, "statement")]
+        waiver = self.ledger.append("waiver", CLAIM, {"what": "assumption audit", "reason": "audited elsewhere",
+                                                      "signature": "s"}, CLI)
+        self.signed.append(self.sign(waiver, "waiver"))
 
     def sign(self, event, judgment):
         return {"claim": CLAIM, "target_seq": event["seq"], "judgment": judgment,
@@ -307,27 +312,27 @@ class ProofGateTests(GateCase):
         self.assertEqual(status["headline"], "conditional")
         self.assertEqual(status["verdict"], "CONDITIONALLY VALID (Cited)")
 
-    def test_an_unmatched_hypothesis_gives_conditional_blocked_on_the_cost_audit(self):
+    def test_an_unmatched_hypothesis_misses_the_match(self):
         env = self.proof()
         self.assume(0)
         status = self.stubbed(env)
-        self.assertEqual(status["headline"], "conditional")
-        self.assertEqual(status["verdict"], "UNVERIFIED")
-        self.assertIn("cost audit", status["lean_status"])
+        self.assertEqual(status["axes"]["assumptions"]["state"], "unmatched")
+        self.assertIn("assumption match", status["missing"])
+        self.assertEqual((status["headline"], status["verdict"]), ("judged-unreviewed", "UNVERIFIED"))
 
     def test_a_citation_is_not_named_while_a_hypothesis_is_also_unmatched(self):
         env = self.proof()
         status = self.stubbed(env)
         self.assertEqual(status["axes"]["assumptions"]["citations"], ["Cited"])
-        self.assertEqual((status["headline"], status["verdict"]), ("conditional", "UNVERIFIED"))
-        self.assertIn("cost audit", status["lean_status"])
+        self.assertIn("assumption match", status["missing"])
+        self.assertEqual((status["headline"], status["verdict"]), ("judged-unreviewed", "UNVERIFIED"))
 
-    def test_the_assumption_audit_still_blocks_everything_for_now(self):
+    def test_the_challenge_and_dependency_gates_still_block_everything(self):
         env = self.proof()
         self.match_all()
         status = self.status(env)
         self.assertEqual(status["headline"], "judged-unreviewed")
-        self.assertIn("assumption audit", status["missing"])
+        self.assertEqual(status["missing"], ["challenge", "dependency check"])
         self.assertFalse(status["verdict"].startswith(("VALID", "CONDITIONALLY")))
 
     def test_no_witness_is_not_established(self):

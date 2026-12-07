@@ -49,6 +49,9 @@ _FIDELITY_JUDGES = {
 }
 _EXPERIMENT_OUTCOMES = {"completed", "timeout", "error"}
 _AUDIT_RESULTS = {"no-flaw", "flaw"}
+COST_AXES = ("consistency", "non-circularity", "scope", "strength", "reachability", "downstream-fit",
+             "quantitative-cost")
+_COST_RESULTS = {"pass", "fail", "not-applicable"}
 
 # Derivation compares these fields by value, so a malformed one must be invalid, not a crash.
 _HASH_FIELDS = {
@@ -196,6 +199,20 @@ def validate_event(event: Any) -> list[str]:
                 elif kind == "informal_audit":
                     if not _is_one_of(data.get("result"), _AUDIT_RESULTS):
                         errors.append("informal_audit.result must be no-flaw or flaw")
+
+                elif kind == "audit":
+                    if not isinstance(data.get("assumption"), str):
+                        errors.append("audit.assumption must be a string")
+                    axes = data.get("cost_axes")
+                    if not isinstance(axes, dict) or set(axes) != set(COST_AXES):
+                        errors.append("audit.cost_axes must contain exactly the seven cost axes")
+                    else:
+                        for axis in COST_AXES:
+                            value = axes[axis]
+                            if not isinstance(value, dict) or not _is_one_of(value.get("result"), _COST_RESULTS):
+                                errors.append(f"audit.cost_axes.{axis}.result must be pass, fail, or not-applicable")
+                            elif "note" in value and not isinstance(value["note"], str):
+                                errors.append(f"audit.cost_axes.{axis}.note must be a string")
 
                 elif kind == "experiment":
                     if not _is_one_of(data.get("outcome"), _EXPERIMENT_OUTCOMES):

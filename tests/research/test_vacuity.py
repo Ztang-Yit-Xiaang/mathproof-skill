@@ -237,7 +237,7 @@ class WaiverTests(Case):
 
 
 class GateTests(Case):
-    """The "vacuity witness" gate of a judged proof. The assumption audit is still always missing."""
+    """The "vacuity witness" gate of a judged proof. Challenge and dependency check are still missing."""
 
     def judged_env(self, extra_signed=()):
         check = self.ledger.append("check", CLAIM, {"artifact": "f" * 64, "target_decl": "foo", "polarity": "claim",
@@ -255,7 +255,8 @@ class GateTests(Case):
         self.witness()
         status = self.status(self.judged_env())
         self.assertNotIn("vacuity witness", status["missing"])
-        self.assertIn("assumption audit", status["missing"])
+        self.assertEqual(status["missing"], ["statement signature", "fidelity signature", "challenge", "dependency check",
+                                             "binder enumeration"])
         self.assertEqual(status["headline"], "judged-unreviewed")
 
     def test_a_signed_waiver_clears_the_gate(self):
@@ -271,8 +272,8 @@ class GateTests(Case):
         self.assertIn("vacuous hypotheses", status["blocked"])
         self.assertFalse(status["verdict"].startswith(("VALID", "CONDITIONALLY")))
 
-    def test_with_the_audit_gate_stubbed_a_witness_is_all_a_proof_still_needs(self):
-        """With the assumption audit stubbed as met, the witness is the last gate S2.4.T1.1 owns."""
+    def test_with_unbuilt_gates_stubbed_a_witness_clears_its_gate(self):
+        """The witness clears its gate even when the unbuilt gates are stubbed as met."""
         self.witness()
         with patch("mathproof_core.status._NOT_YET", ()):
             status = self.status(self.judged_env())

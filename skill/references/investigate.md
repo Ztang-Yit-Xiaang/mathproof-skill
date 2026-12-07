@@ -6,7 +6,7 @@ The rule is simple: **record what happened, and let the tool derive the status.*
 
 ## What the status can say
 
-Status is computed from the ledger. At this stage nothing can reach `VALID` or `INVALID` through this tool, because both need the assumption audit, a gate no task implements yet. A judged proof also needs a passing satisfiability witness or a signed waiver. A vacuous witness blocks it. A local check gives at most `kernel-passed-local`. A file with both a passing and a failing check of the same polarity counts as failed: the failure stands, and the status says so in its warnings. An authoritative judge report, described below, gives `judged-unreviewed` before signatures, and `judge-rejected` if the judge failed a check that passed locally. Without both signatures, the verdict stays `UNVERIFIED`. Report that plainly. Do not upgrade it in your own words.
+Status is computed from the ledger. At this stage nothing can reach `VALID` or `INVALID` through this tool. The assumption audit is live, but the challenge and dependency check are not built. A judged proof also needs a passing satisfiability witness or a signed waiver. A vacuous witness blocks it. A local check gives at most `kernel-passed-local`. A file with both a passing and a failing check of the same polarity counts as failed: the failure stands, and the status says so in its warnings. An authoritative judge report, described below, gives `judged-unreviewed` before signatures, and `judge-rejected` if the judge failed a check that passed locally. Without both signatures, the verdict stays `UNVERIFIED`. Report that plainly. Do not upgrade it in your own words.
 
 Your ordinary verdict in `AUDIT` or `PROVE` is a separate thing. If you give one alongside a record, say which is which.
 
@@ -63,13 +63,13 @@ What this rests on: GitHub's attestations, and branch protection on `main`, whic
 
 ## Signing judgments
 
-A person signs what Lean cannot judge: that the frozen statement says what the claim means, a fidelity judgment, an informal audit, a waiver, or a retraction. Sign with an SSH key that has a passphrase and that agent sessions cannot reach (DEC-008). `sign` never signs through an `ssh-agent`, but an agent session could call `ssh-keygen` itself with any key loaded into one, so don't load this key into an agent they share (on macOS, check that `AddKeysToAgent` and `UseKeychain` don't load it). A hardware key that needs a touch (`ssh-keygen -t ed25519-sk -O verify-required`) closes this:
+A person signs what Lean cannot judge: that the frozen statement says what the claim means, a fidelity judgment, an informal audit, a cost audit (`audit`), a waiver, or a retraction. Sign with an SSH key that has a passphrase and that agent sessions cannot reach (DEC-008). `sign` never signs through an `ssh-agent`, but an agent session could call `ssh-keygen` itself with any key loaded into one, so don't load this key into an agent they share (on macOS, check that `AddKeysToAgent` and `UseKeychain` don't load it). A hardware key that needs a touch (`ssh-keygen -t ed25519-sk -O verify-required`) closes this:
 
 ```bash
 python3 scripts/mathproof.py sign --dir <dir> --event <seq> --key ~/.ssh/mathproof_review --identity you@example.com
 ```
 
-The command refuses a ledger whose chain does not verify, then shows what you are signing: for a statement, the name, preamble, proposition, and the type the `statement` command recorded (an agent can write that field; the judge's report prints it independently); for a fidelity judgment or an informal audit, the Lean file or the proof text itself; for a retraction, the event it removes. It then asks you to type the claim id. That prompt guards against signing the wrong thing by mistake; it is not a security control, and only the key's passphrase is. The signature covers your identity, the claim id, the hash of its informal text, the hash of its frozen statement, the signed event (for a retraction, also the kind and seq of what it removes), and the ledger head, so it cannot be moved to another claim or event.
+The command refuses a ledger whose chain does not verify, then shows what you are signing: for a statement, the name, preamble, proposition, and the type the `statement` command recorded (an agent can write that field; the judge's report prints it independently); for a fidelity judgment or an informal audit, the Lean file or the proof text itself; for a cost audit, the assumption and its cost axes; for a retraction, the event it removes. It then asks you to type the claim id. That prompt guards against signing the wrong thing by mistake; it is not a security control, and only the key's passphrase is. The signature covers your identity, the claim id, the hash of its informal text, the hash of its frozen statement, the signed event (for a retraction, also the kind and seq of what it removes), and the ledger head, so it cannot be moved to another claim or event.
 
 A signature counts only when an authoritative verify checks it against an allowed-signers file (the `ssh-keygen` format, namespace `mathproof-review`) that is kept outside the ledger, for example in a protected branch or your home directory:
 
@@ -77,7 +77,7 @@ A signature counts only when an authoritative verify checks it against an allowe
 python3 scripts/mathproof.py verify <dir> --authoritative latest --repo OWNER/NAME --ledger-path <path-in-repo> --signers ~/.config/mathproof/allowed_signers
 ```
 
-A verified statement signature marks the statement signed; a verified fidelity signature makes that judgment `signed-human`, and signed judgments then decide over unsigned ones; a signed informal audit gives the label "informal proof, human-audited, not machine-confirmed"; a signed retraction removes the event it names only when that can't make the claim look stronger: a passing check that the judge did not reject and that no passing check of the other polarity contradicts, a `faithful` judgment, a no-flaw audit, an informal proof with no flaw found, or an experiment with no violations. Anything else stays. A signature counts only for the exact event it signed, and none counts in a ledger whose chain is broken. An unsigned retraction changes nothing. A signed vacuity witness waiver clears that gate for a proof, unless a passing vacuous witness exists. The assumption audit is still missing for both proofs and refutations, so a fully signed proof or refutation still reads `judged-unreviewed`.
+A verified statement signature marks the statement signed; a verified fidelity signature makes that judgment `signed-human`, and signed judgments then decide over unsigned ones; a signed informal audit gives the label "informal proof, human-audited, not machine-confirmed"; a signed retraction removes the event it names only when that can't make the claim look stronger: a passing check that the judge did not reject and that no passing check of the other polarity contradicts, a `faithful` judgment, a no-flaw audit, an informal proof with no flaw found, or an experiment with no violations. Anything else stays. A signature counts only for the exact event it signed, and none counts in a ledger whose chain is broken. An unsigned retraction changes nothing. A signed vacuity witness waiver clears that gate for a proof, unless a passing vacuous witness exists. Signed cost audits count as described below. The challenge and dependency check remain missing for both proofs and refutations, so a fully signed proof or refutation still reads `judged-unreviewed`.
 
 ## Choosing the polarity
 
@@ -135,7 +135,7 @@ python3 scripts/mathproof.py event add --dir <dir> --claim inv/c1 --kind waiver 
 python3 scripts/mathproof.py sign --dir <dir> --event <waiver seq> --key ~/.ssh/mathproof_review --identity you@example.com
 ```
 
-The waiver counts only when authoritative verification verifies its signature, as described in "Signing judgments". It makes the axis `waived`, meaning no witness was supplied. An unsigned waiver changes nothing. With no passing witness or signed waiver, the axis is `unknown`. Only `witnessed` or `waived` clears the witness gate of a judged proof; the assumption audit remains missing.
+The waiver counts only when authoritative verification verifies its signature, as described in "Signing judgments". It makes the axis `waived`, meaning no witness was supplied. An unsigned waiver changes nothing. With no passing witness or signed waiver, the axis is `unknown`. Only `witnessed` or `waived` clears the witness gate of a judged proof. Cost audits are a separate gate.
 
 ## Binders and assumptions
 
@@ -153,9 +153,32 @@ Add an assumption with `event add --kind assumption`. Its `binder` field is `{"i
 python3 scripts/mathproof.py event add --dir <dir> --claim inv/c1 --kind assumption --data '{"text": "n is positive", "standing": "hypothesis", "origin": "statement", "change": "add", "binder": {"index": 1, "type": "0 < n"}}'
 ```
 
-Assumptions are active by `text`: `change: "remove"` removes that text; another change adds or replaces it. Only active assumptions match. The assumptions axis is `unknown`, `all-matched`, or `unmatched`; the report lists unmatched required binders and marks local instances as citations.
+Assumptions are active by `text`: `change: "remove"` removes that text; another change adds or replaces it. Only active assumptions match. Set `standing: "proposed"` for an added assumption. The report lists unmatched required binders and marks local instances as citations.
 
-For a judged claim, `unknown` adds `binder enumeration` to the missing gates. Once every other gate is met, a judged proof with all binders matched becomes `established` (or `established(partial)` for partial fidelity). With unmatched binders it becomes `conditional`: if every unmatched binder is a citation, the verdict names their types; otherwise it stays `UNVERIFIED`, blocked on the cost audit. A refutation needs every required binder matched, or it misses `assumption match`. The assumption audit is still missing, so nothing reaches `VALID` or `INVALID` yet.
+For a judged claim, `unknown` adds `binder enumeration` to the missing gates. An unmatched hypothesis misses `assumption match` for either polarity. `conditional` means unmatched citations or matched proposed assumptions, with no unmatched hypothesis or failed audit. A refutation also misses `assumption match` when conditional. With every gate met, an all-matched proof becomes `established` (or `established(partial)` for partial fidelity). A conditional proof's verdict names its citations together with any proposed assumptions. With no citation, the proposed assumptions appear as its partial scope. A partial fidelity scope is named too.
+
+## Cost audits
+
+Record an audit of an assumption by its exact text. `cost_axes` must contain exactly these seven axes: `consistency`, `non-circularity`, `scope`, `strength`, `reachability`, `downstream-fit`, and `quantitative-cost`. Each value is an object with `result` set to `pass`, `fail`, or `not-applicable`. An optional `note` must be a string. For example:
+
+```bash
+python3 scripts/mathproof.py event add --dir <dir> --claim inv/c1 --kind audit --data '{"assumption": "n is positive", "cost_axes": {"consistency": {"result": "pass", "note": "A satisfiable case exists."}, "non-circularity": {"result": "pass"}, "scope": {"result": "pass"}, "strength": {"result": "pass"}, "reachability": {"result": "pass"}, "downstream-fit": {"result": "not-applicable"}, "quantitative-cost": {"result": "not-applicable"}}}'
+python3 scripts/mathproof.py sign --dir <dir> --event <audit seq> --key ~/.ssh/mathproof_review --identity you@example.com
+```
+
+An audit counts only with a verified signature, for an active assumption that matches a required binder. It must come after that assumption's latest add or replacement. Changing an assumption requires a new audit. The latest counting signed audit decides; a later unsigned audit changes nothing. An audit passes when no axis is `fail` and both `consistency` and `non-circularity` are `pass`. The other axes may be `not-applicable`.
+
+A signed waiver with `what: "assumption audit"` covers missing audits of given assumptions only. It never covers an assumption whose `standing` is `proposed`, and never overrides a failing audit. An unsigned waiver changes nothing and produces a warning. If a deciding audit passes consistency but a vacuity proof also passes, status warns about that conflict. The vacuity blocker stands.
+
+The assumptions axis uses these states, in this order:
+
+- `unknown`: no valid binders record for the frozen statement. A judged claim misses `binder enumeration`.
+- `unmatched`: a required non-citation binder has no active matching assumption. A judged claim misses `assumption match`.
+- `audit-failed`: a matched assumption's deciding audit does not pass. A judged claim is blocked by `assumption fails cost audit`.
+- `conditional`: citations are unmatched or matched assumptions are proposed. A judged refutation misses `assumption match`.
+- `all-matched`: every required binder is matched, with no proposed assumption or failed audit.
+
+In every state except `unknown`, any matched assumption without a counting audit or applicable waiver adds `assumption audit` to a judged claim's missing gates. The report lists failed assumptions with their non-passing axes and names proposed assumptions. The challenge and dependency check are not built, so nothing reaches `VALID` or `INVALID` yet. Status derivation is version `m1-5`.
 
 ## Fresh contexts
 
@@ -173,6 +196,7 @@ Add these with `event add --dir <dir> --claim <id> --kind <kind> --data '<json>'
 | `informal_proof` | `artifact`, `author_context` |
 | `informal_audit` | `proof_hash`, `result` (`no-flaw` or `flaw`), `auditor` |
 | `assumption` | `text`, `standing`, `origin`, `change`, `binder` (optional index and printed type) |
+| `audit` | `assumption` (exact text), `cost_axes` (the seven judgments described above) |
 | `budget_stop` | `reason`, `open_items` (a list) |
 | `abandon` | `reason` |
 | `note`, or any kind you invent | anything except a `status` field. A `text` field is shown in the report as an unverified note |
