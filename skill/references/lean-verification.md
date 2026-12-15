@@ -62,7 +62,9 @@ Classify the formalization:
 
 For goal feedback while writing a proof, use the goal tools from `lean-lsp-mcp` if the host provides them; otherwise run `mathproof lean try FILE --project DIR` (add `--json` for structured errors and `sorry` goals). Both are iteration tools: neither affects a claim's status or records a check. Only `mathproof check` records verification evidence.
 
-Iterate with fast, single-file compilation:
+In a ledger investigation, use `mathproof route try FILE --dir D --claim ID --project DIR` to remember a failed attempt. Retrieve its reproducible fragment with `route show --dir D --claim ID --event SEQ`. See [Returning to a failed Lean attempt](investigate.md#returning-to-a-failed-lean-attempt) for limits and retry rules. Always check the full proof after repairing a fragment.
+
+For fast, single-file compilation, run the following command.
 
 ```bash
 cd <project> && lake env lean path/to/File.lean

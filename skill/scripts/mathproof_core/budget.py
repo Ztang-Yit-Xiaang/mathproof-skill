@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import math
 import os
 
-from . import obligations
+from . import failed_routes, obligations
 from .events import validate_event
 from .status import derive_status
 
@@ -112,6 +112,11 @@ def open_items(ledger, *, only_claim=None, env=None):
         else:
             message = "no passing check of the claim or its negation."
         items.setdefault(claim, []).insert(0, f"{claim}: {message}")
+        routes = failed_routes.active(ledger, events, claim)
+        if routes:
+            last = routes[-1]
+            items[claim].append(f"{claim}: inspect failed {last['polarity']} route at event {last['seq']} "
+                                f"(fragment {last['fragment']}). Change the attempt before retrying.")
     return items
 
 
