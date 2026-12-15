@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from . import obligations
 from .agent_runner import RunnerError, start as start_agent
 from .budget import BudgetExhausted, refuse_if_exhausted, set_budget, state as budget_state, stop as stop_budget
 from .certify import CertError, certify
@@ -98,12 +99,17 @@ def _cmd_event_add(args: argparse.Namespace) -> int:
     if not isinstance(parsed_data, dict):
         return _fail("--data must decode to a JSON object")
 
-    ledger.append(
+    if args.kind in ("informal_audit", "note"):
+        obligations.validate_submission(ledger.read(), args.kind, args.claim, parsed_data)
+    event = ledger.append(
         kind=args.kind,
         claim=args.claim,
         data=parsed_data,
         actor=_actor(),
     )
+    if "proof_obligation_patches" in parsed_data and args.kind in ("informal_audit", "note"):
+        for index in range(1, len(parsed_data["proof_obligation_patches"]) + 1):
+            print(f"{event['hash']}:{index}")
     return 0
 
 
@@ -125,6 +131,20 @@ def _cmd_check(args: argparse.Namespace) -> int:
     print(json.dumps({"claim": args.claim, "seq": event["seq"], "result": data["result"], "type": data["type"],
                       "axioms": data["axioms"], "problems": data["problems"]}, ensure_ascii=False, indent=2))
     return 0 if data["result"] == "pass" else 1
+
+
+def _cmd_obligations(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    events = ledger.read()
+    if not any(e["claim"] == args.claim and e["kind"] == "claim_created" for e in events):
+        return _fail(f"unknown claim: {args.claim}")
+    pending = obligations.open_patches(ledger, events, args.claim)
+    if args.json:
+        print(json.dumps(pending, ensure_ascii=False, indent=2))
+    else:
+        for item in pending:
+            print(_line(obligations.describe(item)))
+    return 0
 
 
 def _cmd_status(args: argparse.Namespace) -> int:
@@ -703,11 +723,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     # status, report
     for name, handler, text in (("status", _cmd_status, "Print a claim's derived status as JSON."),
+                                ("obligations", _cmd_obligations, "List unresolved proof obligations."),
                                 ("report", _cmd_report, "Print a claim's report as Markdown."),
                                 ("packet", _cmd_packet, "Print a claim's review packet for a person, as Markdown.")):
         command = subparsers.add_parser(name, help=text)
         command.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
         command.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
+        if name == "obligations":
+            command.add_argument("--json", action="store_true", help="Include statement and proof hashes.")
         command.set_defaults(handler=handler)
 
     # verify

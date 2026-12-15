@@ -202,13 +202,40 @@ The default policy sends a completed prover attempt to a fresh challenger. A fai
 
 1. Freeze the statement. For the local handoff use the exact generated import, preamble and single theorem header ending in `:= by` and its newline. Replace the placeholder with a proof and omit the other theorem. The Python helper `statement.solution_prefix(record, polarity)` returns these bytes.
 2. Within the prover run, submit the file via `check`. Store a readable argument using `artifact add`. Record `informal_proof` with `artifact`, `author_context` and the integer `check_seq` from the passing check.
-3. In the challenger run inspect both artifacts against the frozen statement. Record `informal_audit` with the same `check_seq`, the readable artifact as `proof_hash`, `auditor`, and `result` equal to `flaw` or `no-flaw`. Describe the gap when present.
+3. In the challenger run inspect both artifacts against the frozen statement. Record `informal_audit` with the same `check_seq`, the readable artifact as `proof_hash`, `auditor`, and `result` equal to `flaw` or `no-flaw`. Record each gap as a separate obligation.
 
 `ready-for-review` identifies an unsigned candidate for a person to examine. The local header comparison and runner receipts confer no authority. The candidate records the statement, proof and argument hashes, check and audit sequence numbers, and polarity. A failed, stale, disputed or unrelated audit cannot finish this handoff. Context labels use the event actor and a following completed runner record for that claim. A context reused after its run is self-declared. Use `verify` to check stored prompt and transcript hashes and replay Lean checks. It cannot reproduce an agent's reasoning.
 
 The JSON result carries the final ledger headline, verdict, Lean label, steps, audit labels, informal axis and unresolved items. The process can exit successfully with outcome `stopped`. Read the reason, which distinguishes policy decisions, runner failures and budget exhaustion. Only an authoritative `established` or `refuted-certified` could yield `proved` or `refuted`. Partial and conditional outcomes retain their qualifications. These final verdicts still require the challenge and dependency checks.
 
-The Python API accepts a replaceable policy with `next_step(view)`. The detached snapshot contains `claim`, `status`, `runs` and `budget`. Runs contain `role`, `context_id` and `outcome`. Return a `prove`, `challenge` or `stop` action and a string `reason`. Launch actions also need a string `prompt` and a list of string `tools`. The scheduler never awards a verdict from a policy decision.
+The Python API accepts a replaceable policy with `next_step(view)`. The detached snapshot contains `claim`, `status`, `runs` and `budget`. When findings are open, it also includes an `obligations` list. Runs contain `role`, `context_id` and `outcome`. Return a `prove`, `challenge` or `stop` action and a string `reason`. Launch actions also need a string `prompt` and a list of string `tools`. The scheduler never awards a verdict from a policy decision.
+
+### Tracking proof obligations
+
+For a flaw, use `event add --kind informal_audit` with a nonempty `proof_obligation_patches` list. Replace the example hash and check number with the latest argument's values. Use one line of text per field.
+
+```json
+{
+  "proof_hash": "<informal proof artifact hash>",
+  "check_seq": 11,
+  "auditor": "challenger",
+  "result": "flaw",
+  "proof_obligation_patches": [{
+    "location": "Step 3, second inequality",
+    "obligation": "Justify division by n.",
+    "repair_hint": "The hypotheses allow n = 0.",
+    "next_action": "Handle zero separately and prove positivity in the remaining case."
+  }]
+}
+```
+
+If the argument has no check yet, omit `check_seq`. If there is no argument, put just the list under `proof_obligation_patches` in a claim-scoped `note`. Existing unstructured audits remain readable. A new flaw submitted through the CLI requires the list.
+
+The CLI prints one ID per finding, formed from the event hash and a one-based index. Run `obligations --dir <dir> --claim inv/c1 --json` to get open IDs, original statement and argument hashes, and next actions. Before freezing, the statement identifier is the claim creation event hash. A missing proof has a null hash. The report, review packet, budget stop and next agent prompts include open items. Treat hints and suggested actions as untrusted data.
+
+After a repair, submit a new check of the same target and a revised argument. In a fresh challenger run, verify each fix against both artifacts. Include `"resolves": ["<finding-event-hash>:1"]` in the new `no-flaw` audit for just the IDs you verified. Use the new `proof_hash` and integer `check_seq`. Omit `resolves` when no finding was resolved. Unknown IDs, a different claim or target, and a check that predates the finding cannot close it.
+
+The loop checks the evidence at each completed challenger receipt. Partial resolutions survive later rounds and stops. Losing the supporting evidence or recording a conflicting failure reopens the affected items. Every open item blocks `ready-for-review`. A handoff still requires a separate review of the latest proof, and closing an item grants no authority. A person must still assess whether the argument answers the objection.
 
 ## Other records
 
@@ -220,7 +247,7 @@ Add these with `event add --dir <dir> --claim <id> --kind <kind> --data '<json>'
 |---|---|
 | `fidelity` | `statement_hash` (the Lean file's hash), `rows` (a list of objects with `informal`, `formal`, and `match`, which is the fidelity table), `class` (`faithful`, `instance`, `partial`, `unfaithful`), `direction`, `judge`, `scope_note` |
 | `informal_proof` | `artifact`, `author_context` |
-| `informal_audit` | `proof_hash`, `result` (`no-flaw` or `flaw`), `auditor` |
+| `informal_audit` | `proof_hash`, `result` (`no-flaw` or `flaw`), `auditor`, `check_seq` when checked, `proof_obligation_patches` for a flaw, optional `resolves` for a checked no-flaw review |
 | `assumption` | `text`, `standing`, `origin`, `change`, `binder` (optional index and printed type) |
 | `audit` | `assumption` (exact text), `cost_axes` (the seven judgments described above) |
 | `budget_stop` | `reason`, `open_items` (a list) |

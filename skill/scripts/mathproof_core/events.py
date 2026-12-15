@@ -50,6 +50,8 @@ _FIDELITY_JUDGES = {
 }
 _EXPERIMENT_OUTCOMES = {"completed", "timeout", "error"}
 _AUDIT_RESULTS = {"no-flaw", "flaw"}
+_PATCH_FIELDS = {"obligation", "location", "repair_hint", "next_action"}
+_PATCH_ID = re.compile(r"[0-9a-f]{64}:[1-9][0-9]*")
 COST_AXES = ("consistency", "non-circularity", "scope", "strength", "reachability", "downstream-fit",
              "quantitative-cost")
 _COST_RESULTS = {"pass", "fail", "not-applicable"}
@@ -91,6 +93,31 @@ def valid_binders(binders: object) -> bool:
         and type(b.get("binder")) is str and b["binder"] in ("explicit", "implicit", "strict-implicit", "instance")
         and type(b.get("prop")) is bool and type(b.get("local_head")) is bool
         for b in binders)
+
+
+def patch_errors(kind: str, claim: str | None, data: dict) -> list[str]:
+    """Validate the optional structured extension. Old unstructured audits remain readable."""
+    if "proof_obligation_patches" in data:
+        patches = data["proof_obligation_patches"]
+        if not claim or not (kind == "note" or (kind == "informal_audit" and data.get("result") == "flaw")):
+            return ["proof_obligation_patches require a claim and a flaw audit or a note"]
+        if "check_seq" in data and (type(data["check_seq"]) is not int or data["check_seq"] < 0):
+            return ["a patch check_seq must be a nonnegative integer"]
+        if not isinstance(patches, list) or not patches or not all(
+                isinstance(p, dict) and set(p) == _PATCH_FIELDS
+                and all(isinstance(v, str) and v.strip() and v.isprintable() for v in p.values())
+                for p in patches):
+            return ["each patch needs one line each for obligation, location, repair_hint and next_action"]
+    if "resolves" in data:
+        ids = data["resolves"]
+        if (not claim or kind != "informal_audit" or data.get("result") != "no-flaw"
+                or type(data.get("check_seq")) is not int or data["check_seq"] < 0):
+            return ["resolves requires a no-flaw audit with the claim and check_seq"]
+        if (not isinstance(ids, list) or not ids
+                or not all(isinstance(i, str) and _PATCH_ID.fullmatch(i) for i in ids)
+                or len(set(ids)) != len(ids)):
+            return ["resolves must list distinct finding IDs (event hash and one-based index)"]
+    return []
 
 
 def _is_one_of(value: Any, allowed: set[str]) -> bool:
@@ -171,6 +198,8 @@ def validate_event(event: Any) -> list[str]:
         else:
             if "status" in data:
                 errors.append("status field inside data is forbidden")
+            if kind == "informal_audit" or (kind == "note" and "proof_obligation_patches" in data):
+                errors.extend(patch_errors(kind, event.get("claim"), data))
             if isinstance(kind, str) and kind in STATUS_BEARING_KINDS:
                 for req in STATUS_BEARING_KINDS[kind]:
                     if req not in data:

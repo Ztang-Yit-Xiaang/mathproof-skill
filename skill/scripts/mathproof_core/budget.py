@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import math
 import os
 
+from . import obligations
 from .events import validate_event
 from .status import derive_status
 
@@ -97,6 +98,9 @@ def open_items(ledger, *, only_claim=None, env=None):
         headline = status["headline"]
         if headline in ("established", "established(partial)", "conditional", "refuted-certified"):
             continue
+        patches = obligations.open_patches(ledger, events, claim)
+        if patches:
+            items[claim] = [obligations.describe(p) for p in patches]
         if headline in ("conflict", "judge-rejected"):
             message = f"resolve {headline} before review."
         elif status["blocked"]:
@@ -107,7 +111,7 @@ def open_items(ledger, *, only_claim=None, env=None):
             message = "review the frozen target and challenge the current proof."
         else:
             message = "no passing check of the claim or its negation."
-        items[claim] = [f"{claim}: {message}"]
+        items.setdefault(claim, []).insert(0, f"{claim}: {message}")
     return items
 
 

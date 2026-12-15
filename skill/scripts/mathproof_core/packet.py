@@ -2,8 +2,8 @@
 
 A claim whose proof Lean has not checked gets its informal proof as numbered steps, each with its
 justification and whether Lean checked it, and the first unchecked step is marked. A claim with a
-passing kernel check gets only the comparison of the intended statement with what Lean checked,
-because that is the one thing the kernel cannot judge.
+passing kernel check gets a comparison of the intended statement with what Lean checked.
+Both views also show outstanding proof obligations when present.
 
 An informal proof is in step form when its stored file is JSON like
 
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 
+from . import obligations
 from .ledger import ArtifactCorrupt, Ledger
 from .report import _indented, _proved_section, _quoted, _stored_report, _target_in, _text
 from .status import derive_status, usable_events
@@ -101,6 +102,10 @@ def render_packet(ledger: Ledger, claim: str, env: dict | None = None) -> str:
     lines = [f"# Review packet: claim {_text(claim)}", "",
              f"**Headline:** `{status['headline']}`", "", f"**Verdict:** {status['verdict']}", ""]
     lines += ["## Intended statement", ""] + _quoted(status["statement"] or "No statement is recorded.") + [""]
+    patches = obligations.open_patches(ledger, events, claim)
+    if patches:
+        lines += ["## Open obligations", ""]
+        lines += [f"- {_text(obligations.describe(p))}" for p in patches] + [""]
 
     kernel_passed = status["axes"]["kernel"] in ("passed-local", "judged") and status["headline"] != "conflict"
     if kernel_passed:
