@@ -13,6 +13,7 @@ import shlex
 import unicodedata
 from pathlib import Path
 
+from . import obligations
 from .events import is_status_bearing
 from .ledger import ArtifactCorrupt, Ledger
 from .status import derive_status, usable_events
@@ -137,7 +138,12 @@ def render_report(ledger: Ledger, claim: str, env: dict | None = None) -> str:
             lines += [f"| {_text(r.get('informal', ''))} | {_text(r.get('formal', ''))} | {_text(r.get('match', ''))} |"
                       if isinstance(r, dict) else f"| {_text(r)} | | |" for r in rows] + [""]
 
-    open_items = [item for stop in data_of("budget_stop") for item in stop["open_items"]]
+    # A stop is a snapshot. Render its patches from the current review, once each.
+    patches = obligations.findings(events, claim)
+    snapshots = {obligations.describe(p) for p in patches}
+    open_items = [item for stop in data_of("budget_stop") for item in stop["open_items"]
+                  if not isinstance(item, str) or item not in snapshots]
+    open_items.extend(obligations.describe(p) for p in obligations.open_patches(ledger, events, claim, items=patches))
     lines += ["## Open items", ""]
     lines += [f"- {_text(item)}" for item in open_items + status["warnings"]] or ["None recorded."]
     if any(stop.get("early") is True for stop in data_of("budget_stop")):

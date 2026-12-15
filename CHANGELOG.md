@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Proof obligations.** Each gap in a challenger review gets a stable ID. Use `obligations --dir D --claim C --json` to see what remains. The local loop waits for an explicit review of each fix against new evidence before handing the proof to a person.
 - **Loop 1.** A replaceable policy alternates fresh prover and challenger runs under a required budget. Stops are scoped to one claim. The loop reports the final ledger status and distinguishes an unsigned review handoff from certification. Replay checks runner prompt and transcript hashes.
 - **Installation diagnostics.** `doctor` reports the running skill, checker, tool paths, Lean project and pins. Repeat `--compare DIR` to identify stale or incomplete installations.
 - **Symbol ledger.** Cost audits may include symbol definitions with a domain and scope. The latest counting signed audit of each matched assumption supplies the ledger. Repeated symbols are flagged as shadowed across hypotheses and proof, or reused within one scope. Status and reports list the warnings. Flags change no state, gate, blocker, or headline. Status derivation is now version `m1-6`.

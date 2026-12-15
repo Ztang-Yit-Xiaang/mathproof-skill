@@ -20,7 +20,8 @@ HERE = Path(__file__).resolve().parent
 SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_gate_logic", "test_report", "test_replay_stub",
           "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
           "test_research_library", "test_vacuity", "test_assumption_match", "test_cost_audit",
-          "test_symbol_ledger", "test_scheduler_stub", "test_scheduler_edges", "test_loop_handoff"]
+          "test_symbol_ledger", "test_scheduler_stub", "test_scheduler_edges", "test_loop_handoff",
+          "test_obligation_patches"]
 
 MUTANTS = {
     "status.py": [
@@ -145,14 +146,29 @@ MUTANTS = {
         ('only_claim=claim, env=env', 'only_claim=None, env=env'),
         ('        if wall is not None:', '        if False:'),
         ('if events != ledger.read():', 'if False:'),
+        ('    if pending:', '    if False:'),
+        ('if candidate:', 'if False:'),
+        ('        if headline == "refuted-certified":', '        if False:'),
+    ],
+    "review.py": [
         ('or report.get("request") !=\n                {"target_decl": c["target_decl"], "polarity": c["polarity"]}', ''),
         ('and run["outcome"] == "completed"', ''),
         ('or proof["data"]["artifact"] != a["proof_hash"]', ''),
         ('or d["check_seq"] != check["seq"]', ''),
         ('or not ledger.get_artifact(c["artifact"]).startswith(statement.solution_prefix(record, c["polarity"]))', ''),
         ('if not all(ledger.get_artifact(digest).strip() for digest in digests):', 'if False:'),
-        ('if candidate:', 'if False:'),
-        ('        if headline == "refuted-certified":', '        if False:'),
+        ('if e["seq"] <= through]', 'if True]'),
+    ],
+    "obligations.py": [
+        ('or data.get("check_seq", check) != check', ''),
+        ('if "problem" in p or p["statement_hash"] not in anchors', 'if p["statement_hash"] not in anchors'),
+        ('digest = Ledger.event_hash(e)', 'digest = "0" * 64'),
+        ('if len(selected) != len(ids):', 'if False:'),
+        ('or any(original[k] != current[k] for k in ("polarity", "target_decl"))', ''),
+        ('if pair and pair["audit_seq"] == event["seq"]:', 'if True:'),
+        ('resolved.update(event["data"]["resolves"])', 'resolved = set(event["data"]["resolves"])'),
+        ('if p["id"] not in resolved]', 'if not resolved]'),
+        ('if not proofs or proofs[-1]["artifact"] != data.get("proof_hash"):', 'if False:'),
     ],
     "ledger.py": [
         ('if event["prev"] != expected_prev:', "if False:"),
@@ -166,6 +182,9 @@ MUTANTS = {
         ("if target.exists() and self.artifact_hash(target.read_bytes()) == digest:", "if target.exists():"),
     ],
     "events.py": [
+        ('and set(p) == _PATCH_FIELDS', ''),
+        ('or len(set(ids)) != len(ids)', ''),
+        ('or data.get("result") != "no-flaw"', ''),
         # S2.4.T1.4 symbol-ledger validation
         ('and _is_one_of(entry["scope"], {"hypotheses", "proof"})', ''),
         ('all(isinstance(entry[name], str) and entry[name]\n', 'all(isinstance(entry[name], str)\n'),
