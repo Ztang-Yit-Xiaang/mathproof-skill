@@ -186,6 +186,30 @@ In every state except `unknown`, any matched assumption without a counting audit
 
 To have a proof audited or challenged by an agent that did not write it, start that agent with `agent run --dir <dir> --role <role> --prompt-file <file> [--tools Read,Grep] [--model M] [--claim <id>]`. It runs `claude -p` in a new empty directory with no settings, MCP servers, saved session, or tools beyond those listed. The runner, not the agent, picks a new context id, passes it to the agent as `MATHPROOF_CONTEXT_ID`, and records an `agent_run` event with the context id, model, prompt hash, and the agent's output stored as an artifact. That record shows which process ran, not who may be trusted, so it carries no status, and it cannot be added by hand. Exit 0 means the agent finished, 1 that it failed or timed out (still recorded), and 2 that it could not start (nothing recorded).
 
+## Loop 1
+
+Start in a trusted checkout. A real run can use shell and file tools and spend model credits. Use an authorized adapter and public inputs. For sensitive material keep all work in an approved local environment. The default adapter needs a signed-in Claude CLI. A fresh working directory isolates session history, but it provides no filesystem sandbox.
+
+```bash
+python3 scripts/mathproof.py doctor --project <lean-project>
+python3 scripts/mathproof.py budget set --dir <dir> --attempts 4 --wall-seconds 1800
+python3 scripts/mathproof.py loop --dir <dir> --claim inv/c1 --project <lean-project> --timeout 600 --json
+```
+
+The default policy sends a completed prover attempt to a fresh challenger. A failed attempt returns to the prover. The prompts use absolute paths to the launcher, ledger and selected Lean project. Set `--adapter` and `--model` to choose a registered adapter and model. The per-run timeout is capped by the remaining wall budget. A loop stop records open items for this claim only. Use `budget stop` for an explicit investigation-wide stop.
+
+### Handoff for human review
+
+1. Freeze the statement. For the local handoff use the exact generated import, preamble and single theorem header ending in `:= by` and its newline. Replace the placeholder with a proof and omit the other theorem. The Python helper `statement.solution_prefix(record, polarity)` returns these bytes.
+2. Within the prover run, submit the file via `check`. Store a readable argument using `artifact add`. Record `informal_proof` with `artifact`, `author_context` and the integer `check_seq` from the passing check.
+3. In the challenger run inspect both artifacts against the frozen statement. Record `informal_audit` with the same `check_seq`, the readable artifact as `proof_hash`, `auditor`, and `result` equal to `flaw` or `no-flaw`. Describe the gap when present.
+
+`ready-for-review` identifies an unsigned candidate for a person to examine. The local header comparison and runner receipts confer no authority. The candidate records the statement, proof and argument hashes, check and audit sequence numbers, and polarity. A failed, stale, disputed or unrelated audit cannot finish this handoff. Context labels use the event actor and a following completed runner record for that claim. A context reused after its run is self-declared. Use `verify` to check stored prompt and transcript hashes and replay Lean checks. It cannot reproduce an agent's reasoning.
+
+The JSON result carries the final ledger headline, verdict, Lean label, steps, audit labels, informal axis and unresolved items. The process can exit successfully with outcome `stopped`. Read the reason, which distinguishes policy decisions, runner failures and budget exhaustion. Only an authoritative `established` or `refuted-certified` could yield `proved` or `refuted`. Partial and conditional outcomes retain their qualifications. These final verdicts still require the challenge and dependency checks.
+
+The Python API accepts a replaceable policy with `next_step(view)`. The detached snapshot contains `claim`, `status`, `runs` and `budget`. Runs contain `role`, `context_id` and `outcome`. Return a `prove`, `challenge` or `stop` action and a string `reason`. Launch actions also need a string `prompt` and a list of string `tools`. The scheduler never awards a verdict from a policy decision.
+
 ## Other records
 
 Set an investigation budget with `budget set --dir <dir> --attempts N`, optionally adding `--wall-seconds S`, `--stop-after-no-progress K`, and `--progress-metric TEXT`; the latest budget counts. `budget show --dir <dir> [--json]` labels enforcement `runner` when agent runs are recorded, counting their attempts and seconds, or `advisory` otherwise, counting checks and elapsed time since the first budget. Any new passing check counts as progress. Exhaustion refuses the next agent run, `check`, or `experiment run` with exit 3. `budget stop --dir <dir> --reason R [--json]` records unresolved items on each open claim; a stop with budget left and progress in the last attempt is flagged as early in the report. Stopping a search does not refute the claim.

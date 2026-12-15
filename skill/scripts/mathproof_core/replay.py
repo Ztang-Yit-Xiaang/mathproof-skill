@@ -12,7 +12,7 @@ import json
 import os
 from pathlib import Path
 
-from .events import STATUS_BEARING_KINDS, validate_event
+from .events import STATUS_BEARING_KINDS, valid_receipt, validate_event
 from .gate import CHECKER, EnvironmentFailure, _target, normalized, outcome, run_checker, summarize
 from .ledger import ArtifactCorrupt, Ledger
 from .status import derive_status
@@ -23,7 +23,8 @@ DELETION_NOTE = ("This does not detect deletion of events from the end of the le
 ANCHORED_NOTE = "Events after the newest anchor are not covered until the next authoritative judge run."
 
 # Fields that must name a stored file.
-_ARTIFACT_FIELDS = {"check": ("artifact", "report_hash"), "fidelity": ("statement_hash",),
+_ARTIFACT_FIELDS = {"agent_run": ("prompt_hash", "transcript_ref"),
+                    "check": ("artifact", "report_hash"), "fidelity": ("statement_hash",),
                     "informal_proof": ("artifact",), "informal_audit": ("proof_hash",),
                     "experiment": ("code_hash",), "statement_frozen": ("artifact",), "witness": ("artifact",)}
 
@@ -111,10 +112,12 @@ def verify_investigation(directory: str | os.PathLike[str], project: str | os.Pa
     cache: dict[tuple, dict] = {}
     for event in usable:
         claim, seq, kind, data = event["claim"], event["seq"], event["kind"], event["data"]
+        if kind == "agent_run" and not valid_receipt(event):
+            differ(claim, seq, "agent_run", "malformed agent run receipt")
         for field in _ARTIFACT_FIELDS.get(kind, ()):
             try:
                 ledger.get_artifact(data[field])
-            except (ArtifactCorrupt, FileNotFoundError, ValueError, KeyError) as error:
+            except (ArtifactCorrupt, OSError, ValueError, TypeError, KeyError) as error:
                 differ(claim, seq, "artifact", f"{kind}.{field}: {error}")
         if kind != "check":
             continue

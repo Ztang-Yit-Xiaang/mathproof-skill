@@ -22,6 +22,7 @@ from .judge import JudgeError, assemble, judge_case, plan, register_challenge, s
 from .replay import verify_investigation
 from .packet import render_packet
 from .report import _clean, render_report
+from .scheduler import SchedulerError, run as run_loop
 from .signature import SignatureError, payload as signature_payload, sign as sign_event, verify as verify_signatures
 from .statement import NEGATION_SUFFIX, StatementError, load as load_statement, record_statement
 from .status import derive_status
@@ -475,6 +476,29 @@ def _cmd_agent_run(args: argparse.Namespace) -> int:
     return 0 if record["outcome"] == "completed" else 1
 
 
+def _cmd_loop(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    try:
+        result = run_loop(ledger, args.claim, runner=start_agent, adapter=args.adapter, project=args.project,
+                          model=args.model, timeout=args.timeout)
+    except SchedulerError as error:
+        return _fail(str(error))
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        for key in ("outcome", "reason", "headline"):
+            print(f"{key}: {_line(result[key])}")
+        print(f"steps: {', '.join(_line(s['role']) for s in result['steps'])}")
+        for audit in result["audits"]:
+            print(f"audit: {_line(audit['label'])} ({_line(audit['result'])})")
+        if result["outcome"] != "stopped":
+            print(f"verdict: {_line(result['verdict'])}")
+            print(f"Lean: {_line(result['lean_status'])}")
+        for item in result["open_items"]:
+            print(_line(item))
+    return 0
+
+
 def _cmd_budget_set(args: argparse.Namespace) -> int:
     set_budget(_require_initialized_ledger(args.dir), args.attempts, args.wall_seconds,
                args.stop_after_no_progress, args.progress_metric)
@@ -563,6 +587,9 @@ def _cmd_experiment_triage(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mathproof", description="Mathproof records CLI.")
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    from . import doctor
+    doctor.add_parser(subparsers)
 
     lean = subparsers.add_parser("lean", help="Lean proof feedback without recording a check.")
     lean_sub = lean.add_subparsers(dest="lean_command", required=True)
@@ -776,6 +803,17 @@ def build_parser() -> argparse.ArgumentParser:
     agent_run.add_argument("--timeout", type=float, default=600, metavar="S", help="Timeout in seconds.")
     agent_run.add_argument("--json", action="store_true", help="Print the run record as JSON.")
     agent_run.set_defaults(handler=_cmd_agent_run)
+
+    # loop
+    loop = subparsers.add_parser("loop", help="Alternate a prover and challenger within an investigation budget.")
+    loop.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+    loop.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
+    loop.add_argument("--adapter", default="claude", metavar="NAME", help="Agent CLI adapter.")
+    loop.add_argument("--project", metavar="DIR", help="Lean project to name in agent prompts.")
+    loop.add_argument("--model", metavar="M", help="Requested model.")
+    loop.add_argument("--timeout", type=float, default=600, metavar="S", help="Timeout per run in seconds.")
+    loop.add_argument("--json", action="store_true", help="Print the loop result as JSON.")
+    loop.set_defaults(handler=_cmd_loop)
 
     # budget set | show | stop
     budget_parser = subparsers.add_parser("budget", help="Set, inspect, or stop an investigation budget.")

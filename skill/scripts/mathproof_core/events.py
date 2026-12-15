@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -66,6 +67,21 @@ _HASH_FIELDS = {
 }
 _LIST_FIELDS = {"experiment": ("violations",), "fidelity": ("rows",), "budget_stop": ("open_items",),
                 "binders": ("binders",)}
+
+
+def valid_receipt(event: dict) -> bool:
+    """Validate the untrusted run envelope before budgeting or labeling its evidence."""
+    data = event.get("data")
+    if not isinstance(data, dict):
+        return False
+    ctx = data.get("context_id")
+    seconds = data.get("seconds")
+    return (isinstance(ctx, str) and bool(ctx)
+            and event.get("actor") == {"context_id": ctx, "role": "runner", "kind": "runner"}
+            and isinstance(data.get("role"), str) and data.get("authority") == "none"
+            and data.get("outcome") in ("completed", "timeout", "error")
+            and type(seconds) in (int, float) and 0 <= seconds < math.inf
+            and all(isinstance(data.get(k), str) for k in ("prompt_hash", "transcript_ref")))
 
 
 def valid_binders(binders: object) -> bool:
