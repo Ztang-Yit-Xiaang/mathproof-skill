@@ -7,9 +7,9 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Iterator, Sequence
 
-from . import obligations
+from . import failed_routes, obligations
 from .agent_runner import RunnerError, start as start_agent
 from .budget import BudgetExhausted, refuse_if_exhausted, set_budget, state as budget_state, stop as stop_budget
 from .certify import CertError, certify
@@ -41,7 +41,7 @@ GATED_KINDS = frozenset({
 })
 
 # Kinds with their own route: creation, recovery, and runner-written records.
-RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run", "budget", "triage"})
+RESERVED_KINDS = frozenset({"claim_created", "ledger_recovery", "agent_run", "budget", "triage", "failed_route"})
 
 
 def _actor() -> dict[str, str]:
@@ -214,18 +214,23 @@ def _cmd_certify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _lean_diagnostics(report: dict) -> Iterator[str]:
+    if report["environment_error"]:
+        yield f"could not run: {report['environment_error']}"
+    for message in report["errors"] + report["warnings"]:
+        yield (f"{message['file']}:{message['line']}:{message['column']}: "
+               f"{message['severity']}: {message['message']}")
+    for goal in report["goals"]:
+        yield f"{goal['file']}:{goal['line']}:{goal['column']}: goal:\n{goal['goal']}"
+
+
 def _cmd_lean_try(args: argparse.Namespace) -> int:
     report = try_file(args.file, args.project, args.timeout)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        if report["environment_error"]:
-            print(f"could not run: {report['environment_error']}")
-        for message in report["errors"] + report["warnings"]:
-            print(f"{message['file']}:{message['line']}:{message['column']}: "
-                  f"{message['severity']}: {message['message']}")
-        for goal in report["goals"]:
-            print(f"{goal['file']}:{goal['line']}:{goal['column']}: goal:\n{goal['goal']}")
+        for diagnostic in _lean_diagnostics(report):
+            print(diagnostic)
         if not report["environment_error"] and not report["errors"] and not report["goals"]:
             print("No errors or remaining goals.")
     if report["environment_error"]:
@@ -246,6 +251,49 @@ def _cmd_packet(args: argparse.Namespace) -> int:
 def _line(text: object) -> str:
     """One line of inert text, so a recorded value cannot pass as a line of this output."""
     return _clean(text).replace("\n", " ")
+
+
+def _route_summary(route: dict) -> str:
+    return _line(f"event {route['seq']} ({route['polarity']}): {route['cause']} "
+                 f"[reduction={route['reduction']}, probes={route['probes']}, fragment={route['fragment']}]")
+
+
+def _cmd_route_try(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    result = failed_routes.try_route(ledger, args.claim, args.file, args.project, polarity=args.polarity,
+                                     timeout=args.timeout, max_probes=args.max_probes)
+    outcome = result["outcome"]
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        summary = _route_summary(result["route"]) if result["route"] is not None else ""
+        print(f"route {_line(outcome)}" + (f": {summary}" if summary else ""))
+        for diagnostic in _lean_diagnostics(result["report"]):
+            print(_line(diagnostic))
+    return {"clean": 0, "failed": 1, "reused": 1, "environment-error": 2}[outcome]
+
+
+def _cmd_route_list(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    routes = failed_routes.list_routes(ledger, args.claim, polarity=args.polarity)
+    if args.json:
+        print(json.dumps(routes, ensure_ascii=False, indent=2))
+    elif not routes:
+        print("No failed routes.")
+    else:
+        for route in routes:
+            print(_route_summary(route))
+    return 0
+
+
+def _cmd_route_show(args: argparse.Namespace) -> int:
+    ledger = _require_initialized_ledger(args.dir)
+    result = failed_routes.show_route(ledger, args.claim, args.event)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        sys.stdout.write(result["source"])
+    return 0
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
@@ -621,6 +669,29 @@ def build_parser() -> argparse.ArgumentParser:
     lean_try.add_argument("--timeout", type=float, default=300, metavar="S", help="Timeout in seconds.")
     lean_try.add_argument("--json", action="store_true", help="Print a JSON report.")
     lean_try.set_defaults(handler=_cmd_lean_try)
+
+    # route try | list | show
+    route = subparsers.add_parser("route", help="Record and inspect failed Lean attempts without changing claim status.")
+    route_sub = route.add_subparsers(dest="route_command", required=True)
+    route_try = route_sub.add_parser(
+        "try", help="Try a Lean file and save a fragment on failure.",
+        description="Try a Lean file. Exit codes are 0 for clean, 1 for failed or reused, "
+                    "2 for an environment error and 3 for an exhausted budget.")
+    route_list = route_sub.add_parser("list", help="List failed routes for a claim.")
+    route_show = route_sub.add_parser("show", help="Print the Lean fragment from a failed route.")
+    for command, handler in ((route_try, _cmd_route_try), (route_list, _cmd_route_list), (route_show, _cmd_route_show)):
+        command.add_argument("--dir", required=True, metavar="DIR", help="Ledger directory path.")
+        command.add_argument("--claim", required=True, metavar="ID", help="Claim identifier.")
+        command.add_argument("--json", action="store_true", help="Print the full result as JSON.")
+        command.set_defaults(handler=handler)
+    route_try.add_argument("file", metavar="FILE", help="Lean file.")
+    route_try.add_argument("--project", required=True, metavar="DIR", help="Lean project to run in.")
+    route_try.add_argument("--polarity", choices=("claim", "negation"), default="claim",
+                           help="Attempt the claim (default) or its negation.")
+    route_try.add_argument("--timeout", type=float, default=300, metavar="S", help="Timeout in seconds (default 300).")
+    route_try.add_argument("--max-probes", type=int, default=8, metavar="N", help="Limit reduction probes (default 8).")
+    route_list.add_argument("--polarity", choices=("claim", "negation"), help="Filter by polarity (default both).")
+    route_show.add_argument("--event", required=True, type=int, metavar="SEQ", help="Failed route event number.")
 
     # init DIR
     init_parser = subparsers.add_parser("init", help="Initialize a new ledger directory.")

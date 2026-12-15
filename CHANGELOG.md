@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Failed Lean attempts.** `route try` remembers failures for the current claim, proof and project. Exact retries return stored feedback. Use `route show` to retrieve the smallest example that reproduced the failure within the probe budget. The loop includes a link to it on a blocked handoff. Only `check` records proof evidence.
 - **Proof obligations.** Each gap in a challenger review gets a stable ID. Use `obligations --dir D --claim C --json` to see what remains. The local loop waits for an explicit review of each fix against new evidence before handing the proof to a person.
 - **Loop 1.** A replaceable policy alternates fresh prover and challenger runs under a required budget. Stops are scoped to one claim. The loop reports the final ledger status and distinguishes an unsigned review handoff from certification. Replay checks runner prompt and transcript hashes.
 - **Installation diagnostics.** `doctor` reports the running skill, checker, tool paths, Lean project and pins. Repeat `--compare DIR` to identify stale or incomplete installations.

@@ -21,7 +21,7 @@ SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_ga
           "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
           "test_research_library", "test_vacuity", "test_assumption_match", "test_cost_audit",
           "test_symbol_ledger", "test_scheduler_stub", "test_scheduler_edges", "test_loop_handoff",
-          "test_obligation_patches"]
+          "test_obligation_patches", "test_failed_routes", "test_route_cli"]
 
 MUTANTS = {
     "status.py": [
@@ -133,7 +133,37 @@ MUTANTS = {
          'citation = ", ".join(assumptions["citations"]) or None'),
         ('            headline = "conditional"', '            headline = "established"'),
     ],
+    "failed_routes.py": [
+        ('if known:', 'if False:'),
+        ('for k in ("target", "polarity", "environment")', 'for k in ("polarity", "environment")'),
+        ('for k in ("target", "polarity", "environment")', 'for k in ("target", "environment")'),
+        ('for k in ("target", "polarity", "environment")', 'for k in ("target", "polarity")'),
+        ('pending.append(content.decode())', 'pass'),
+        ('for kind in ("goals", "errors"):', 'for kind in ("errors",):'),
+        ('for kind in ("goals", "errors"):', 'for kind in ("goals",):'),
+        ('if previous:', 'if False:'),
+        ('if artifact == data.get("artifact") or', 'if True or'),
+        ('or any(s.get("fragment") == artifact for s in steps)', ''),
+        ('if not (report["errors"] or report["goals"]):\n            return _result', 'if not report["errors"]:\n            return _result'),
+        ('if stopped or probes >= max_probes or', 'if probes >= max_probes or'),
+        ('if stopped or probes >= max_probes or', 'if stopped or'),
+        ('timeout = min(timeout, wall - usage["seconds_used"])', 'pass'),
+        ('budget.refuse_if_exhausted(ledger)', 'pass'),
+        ('if identity != _identity(', 'if False and identity != _identity('),
+        ('if (digest, stored, mode) !=', 'if False and (digest, stored, mode) !='),
+        ('and e["data"].get("target") == target]', ']'),
+    ],
+    "route_reduce.py": [
+        ('or detail != expected', ''),
+        ('(found["line"], found["column"]) != (len(fragment.splitlines()), 2)', 'False'),
+        ('if (detail != message or', 'if (False or'),
+        ('or found["line"] != trial.index(row) + 1', ''),
+        ('or [g["goal"] for g in fresh["goals"]] != [g["goal"] for g in report["goals"]]', ''),
+    ],
     "scheduler.py": [
+        ('if prior:', 'if False:'),
+        ('if challenge and routes and', 'if False and'),
+        ('**({"failed_routes": routes} if routes else {}),\n                                              **', '**'),
         ('if headline in ("established", "established(partial)", "conditional"):', 'if headline in ("established",):'),
         ('and runs[-1]["outcome"] == "completed")', ')'),
         ('if snapshot["exhausted"]:\n            reason = f"budget exhausted: {snapshot[\'exhausted\']}"\n            break\n        try:', 'if False:\n            break\n        try:'),
@@ -210,6 +240,7 @@ MUTANTS = {
         ('return ("pass" if report.get("status") == "PASS" and not reasons else "fail"), reasons', 'return "pass", reasons'),
     ],
     "replay.py": [
+        ('if kind == "failed_route":', 'if False:'),
         ('"agent_run": ("prompt_hash", "transcript_ref")', '"agent_run": ()'),
         ('if event_data.get("result") != result:', "if False:"),
         ("if not same:", "if False:"),
@@ -375,6 +406,7 @@ MUTANTS = {
         ('    if report.get("research_library") != pin["research_library"]:', '    if False:'),
     ],
     "cli.py": [
+        ('"triage", "failed_route"}', '"triage"}'),
         ('if difference["kind"] in ("anchor", "no-anchor"):', "if False:"),
         ("anchor_violations=violations, signed=signed)", "anchor_violations=[], signed=signed)"),
         ('if not authority["anchors"]:', "if False:"),

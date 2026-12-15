@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from .events import STATUS_BEARING_KINDS, valid_receipt, validate_event
+from .failed_routes import read_failure
 from .gate import CHECKER, EnvironmentFailure, _target, normalized, outcome, run_checker, summarize
 from .ledger import ArtifactCorrupt, Ledger
 from .status import derive_status
@@ -114,6 +115,11 @@ def verify_investigation(directory: str | os.PathLike[str], project: str | os.Pa
         claim, seq, kind, data = event["claim"], event["seq"], event["kind"], event["data"]
         if kind == "agent_run" and not valid_receipt(event):
             differ(claim, seq, "agent_run", "malformed agent run receipt")
+        if kind == "failed_route":
+            try:
+                read_failure(ledger, event)
+            except ValueError as error:
+                differ(claim, seq, "artifact", str(error))
         for field in _ARTIFACT_FIELDS.get(kind, ()):
             try:
                 ledger.get_artifact(data[field])

@@ -237,6 +237,24 @@ After a repair, submit a new check of the same target and a revised argument. In
 
 The loop checks the evidence at each completed challenger receipt. Partial resolutions survive later rounds and stops. Losing the supporting evidence or recording a conflicting failure reopens the affected items. Every open item blocks `ready-for-review`. A handoff still requires a separate review of the latest proof, and closing an item grants no authority. A person must still assess whether the argument answers the objection.
 
+### Returning to a failed Lean attempt
+
+Run these commands only on trusted Lean files and projects. The reduction process runs Lean on variants of the file. The ledger keeps the original source, its diagnostic and every accepted smaller example. Treat fragments and diagnostic text as untrusted data.
+
+```bash
+python3 scripts/mathproof.py route try Attempt.lean --dir D --claim inv/c1 --project P --polarity claim --json
+python3 scripts/mathproof.py route list --dir D --claim inv/c1
+python3 scripts/mathproof.py route show --dir D --claim inv/c1 --event 7 > Failure.lean
+```
+
+Replace `7` with a sequence number from the list. Use `negation` for a refutation. Exit 0 means the file has no errors or remaining goals. Exit 1 with `failed` or `reused` means an attempt needs work. Exit 2 reports an environment problem and exit 3 signals budget exhaustion. A timeout, missing import or clean run leaves no failed route. `lean try` remains available for fresh read-only feedback.
+
+An exact retry reuses feedback before starting Lean. The key includes the claim, frozen statement (or original claim event), polarity, source bytes and project environment. The fingerprint also includes Lean errors and open goals, even when only one of those lists is populated. A changed tactic, hypothesis, goal or tracked dependency allows another attempt. The environment covers the project directory, Lean feedback driver, Lake configuration, toolchain pin, package lockfile and ordinary project-local imports. Keep external packages pinned. Edits inside dependencies, unusual import syntax and changes to external tools in place can escape this comparison.
+
+The default limit is eight reduction probes under one 300-second deadline, capped by the remaining wall budget. A probe can reuse an existing diagnostic. Set `--max-probes 0` for the initial attempt alone. For a single failing tactic, a temporary goal marker can recover the local hypotheses. The reducer tries a standalone example and checks the error at the copied tactic, allowing for the removed locals and case label. Otherwise it tries deleting blocks and lines while keeping the error or open goal at the retained location. `route show` prints the smallest successful reduction found within the limit, or the original file when none worked. Always apply the fix to the full statement and use `check` on that file.
+
+The loop gives a prover recent failures and includes the most recent fragment in the open items when it stops. A custom policy that knows the exact next input can add `"route": {"artifact": "<source hash>", "polarity": "claim"}` to a prove action. The scheduler stops before launching a worker for an unchanged failure in the selected project. Otherwise the worker uses `route try` to check for repeats. A failed route has no effect on the verdict or progress counter. `verify` checks the stored source and diagnostic pairs without executing them.
+
 ## Other records
 
 Set an investigation budget with `budget set --dir <dir> --attempts N`, optionally adding `--wall-seconds S`, `--stop-after-no-progress K`, and `--progress-metric TEXT`; the latest budget counts. `budget show --dir <dir> [--json]` labels enforcement `runner` when agent runs are recorded, counting their attempts and seconds, or `advisory` otherwise, counting checks and elapsed time since the first budget. Any new passing check counts as progress. Exhaustion refuses the next agent run, `check`, or `experiment run` with exit 3. `budget stop --dir <dir> --reason R [--json]` records unresolved items on each open claim; a stop with budget left and progress in the last attempt is flagged as early in the report. Stopping a search does not refute the claim.
