@@ -19,7 +19,8 @@ from _paths import ROOT
 HERE = Path(__file__).resolve().parent
 SUITES = ["test_status", "test_fidelity", "test_ledger", "test_events", "test_gate_logic", "test_report", "test_replay_stub",
           "test_authority", "test_binding", "test_attestation", "test_status_exhaustive", "test_review_packet",
-          "test_research_library", "test_vacuity", "test_assumption_match", "test_cost_audit", "test_symbol_ledger"]
+          "test_research_library", "test_vacuity", "test_assumption_match", "test_cost_audit",
+          "test_symbol_ledger", "test_scheduler_stub", "test_scheduler_edges", "test_loop_handoff"]
 
 MUTANTS = {
     "status.py": [
@@ -131,6 +132,28 @@ MUTANTS = {
          'citation = ", ".join(assumptions["citations"]) or None'),
         ('            headline = "conditional"', '            headline = "established"'),
     ],
+    "scheduler.py": [
+        ('if headline in ("established", "established(partial)", "conditional"):', 'if headline in ("established",):'),
+        ('and runs[-1]["outcome"] == "completed")', ')'),
+        ('if snapshot["exhausted"]:\n            reason = f"budget exhausted: {snapshot[\'exhausted\']}"\n            break\n        try:', 'if False:\n            break\n        try:'),
+        ('        elif receipt and receipt["data"]["role"] == "challenger":', '        elif True:'),
+        ('        if auditor == author:', '        if False:'),
+        ('    if outcome == "stopped":', '    if True:'),
+        ('step = policy.next_step(deepcopy({', 'step = policy.next_step(({'),
+        ('    if initial["budget"] is None:', '    if False:'),
+        ('"headline": final["headline"]', '"headline": headline'),
+        ('only_claim=claim, env=env', 'only_claim=None, env=env'),
+        ('        if wall is not None:', '        if False:'),
+        ('if events != ledger.read():', 'if False:'),
+        ('or report.get("request") !=\n                {"target_decl": c["target_decl"], "polarity": c["polarity"]}', ''),
+        ('and run["outcome"] == "completed"', ''),
+        ('or proof["data"]["artifact"] != a["proof_hash"]', ''),
+        ('or d["check_seq"] != check["seq"]', ''),
+        ('or not ledger.get_artifact(c["artifact"]).startswith(statement.solution_prefix(record, c["polarity"]))', ''),
+        ('if not all(ledger.get_artifact(digest).strip() for digest in digests):', 'if False:'),
+        ('if candidate:', 'if False:'),
+        ('        if headline == "refuted-certified":', '        if False:'),
+    ],
     "ledger.py": [
         ('if event["prev"] != expected_prev:', "if False:"),
         ('if event["seq"] != index:', "if False:"),
@@ -168,6 +191,7 @@ MUTANTS = {
         ('return ("pass" if report.get("status") == "PASS" and not reasons else "fail"), reasons', 'return "pass", reasons'),
     ],
     "replay.py": [
+        ('"agent_run": ("prompt_hash", "transcript_ref")', '"agent_run": ()'),
         ('if event_data.get("result") != result:', "if False:"),
         ("if not same:", "if False:"),
         ('if stored.get("request") != {"target_decl": decl, "polarity": event_data.get("polarity")}:', "if False:"),
@@ -257,8 +281,7 @@ MUTANTS = {
     "statement.py": [
         ("if not isinstance(name, str) or not _NAME.fullmatch(name):", "if False:"),
         ("if _IMPORT.search(preamble) or _IMPORT.search(prop):", "if False:"),
-        ('negation = f"theorem {negation_name(record)} : ¬ ({record[\'prop\']}) := by\\n  sorry\\n"',
-         'negation = f"theorem {negation_name(record)} : ({record[\'prop\']}) := by\\n  sorry\\n"'),
+        ('neg = "¬ " if polarity == "negation" else ""', 'neg = ""'),
         ("return first, first + claim.count(\"\\n\")", "return first, first + 1"),
         ("first = preamble.count(\"\\n\") + 1", "first = preamble.count(\"\\n\")"),
         ("found = _FORBIDDEN.search(text)", "found = None"),
@@ -407,7 +430,7 @@ def run_mutant(item):
             return f"{filename}: text not found exactly once: {old[:70]}"
         path.write_text(text.replace(old, new), encoding="utf-8")
         run = subprocess.run([sys.executable, "-m", "unittest", *SUITES], cwd=HERE, capture_output=True, text=True,
-                             env={**os.environ, "MATHPROOF_TEST_SCRIPTS": str(copy), "PYTHONDONTWRITEBYTECODE": "1"})
+                             timeout=180, env={**os.environ, "MATHPROOF_TEST_SCRIPTS": str(copy), "PYTHONDONTWRITEBYTECODE": "1"})
         return None if run.returncode != 0 else f"{filename}: survived: {old[:70]}"
 
 

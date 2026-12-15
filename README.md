@@ -327,8 +327,9 @@ python3 skill/scripts/mathproof.py verify inv
 
 - **Polarity is explicit.** A check proves the claim (`claim`), refutes it (`negation`), or proves one `step`. A step never settles the claim.
 - **Experiments are evidence, never proof.** A seeded Python or R program is recorded with its code, seed, parameters, environment, and results hash, and `experiment rerun` checks that it reproduces. It can flag a counterexample candidate. It can't raise a status.
-- **`verify` trusts nothing recorded.** It re-runs every Lean check with the installed checker, so a recorded PASS counts for nothing until the re-run agrees.
-- **The ceiling, stated plainly.** Today the strongest result is `judged-unreviewed` with the verdict `UNVERIFIED`. It needs an authoritative judge report: `lake comparator`, run in sandboxed Linux CI from a workflow on `main`, with the report attested by GitHub. A local check alone gives `kernel-passed-local`. Nothing reaches `VALID` or `INVALID` until a person's signature can be verified, which comes next. The ledger catches accidents and simple edits, not an agent that rewrites it whole.
+- **Replay.** `verify` re-runs Lean checks and verifies the stored files, including agent prompts and transcripts. A successful replay does not attest to an agent's reasoning.
+- **Loop 1.** The optional `loop` command alternates a prover and a fresh challenger under a required budget. A checked candidate with a matching unsigned audit can stop at `ready-for-review`. Use the guide below for the evidence format and agent permissions.
+- **Verdicts.** A local check can reach `kernel-passed-local`. An attested sandboxed comparator report can reach `judged-unreviewed`. Both still read `UNVERIFIED`. The proof challenge and dependency gates remain open even with signatures.
 
 The full guide is in [`skill/references/investigate.md`](skill/references/investigate.md).
 
@@ -402,6 +403,14 @@ cd mathproof-skill && ./scripts/install.sh
 ```
 
 The installer also links `~/.mathproof/lean`, so the Lean checker works outside the repository. `scripts/uninstall.sh` reverses it.
+
+To identify the running version and detect stale copies, run this from the checkout after installation.
+
+```bash
+python3 skill/scripts/mathproof.py doctor --compare "$HOME/.codex/skills/mathproof-skill"
+```
+
+Repeat `--compare DIR` for other installations. Use `--project lean` to inspect the checkout's Lean project or omit it to check project discovery from the current directory. Add `--json` for CI. The command reports paths, tool availability, runtime and checker digests, project pins, the MathProofLib source hash and differences from the running skill. It returns 1 on problems. It never installs, builds or runs a model. A clean diagnostic still needs a live import test to confirm the build.
 
 **Manually:** Copy the `skill/` directory into your agent's personal skills directory and name the destination `mathproof-skill`. The resulting install should have `SKILL.md` at its root:
 

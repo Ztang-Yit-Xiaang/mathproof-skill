@@ -135,16 +135,26 @@ def target(record: dict, polarity: str) -> str:
     return record["name"] if polarity == "claim" else negation_name(record)
 
 
+def _theorem_header(record: dict, polarity: str) -> str:
+    neg = "¬ " if polarity == "negation" else ""
+    return f"theorem {target(record, polarity)} : {neg}({record['prop']}) := by\n"
+
+
 def _parts(record: dict) -> tuple[str, str, str]:
     preamble = "import Mathlib\n\n" + (record["preamble"] + "\n\n" if record["preamble"] else "")
-    claim = f"theorem {record['name']} : ({record['prop']}) := by\n  sorry\n\n"
-    negation = f"theorem {negation_name(record)} : ¬ ({record['prop']}) := by\n  sorry\n"
+    claim = _theorem_header(record, "claim") + "  sorry\n\n"
+    negation = _theorem_header(record, "negation") + "  sorry\n"
     return preamble, claim, negation
 
 
 def challenge(record: dict) -> bytes:
     """The Challenge module for both polarities. Deterministic in the record."""
     return "".join(_parts(record)).encode("utf-8")
+
+
+def solution_prefix(record: dict, polarity: str) -> bytes:
+    """Exact single-target header for a local review candidate. The judge still checks binding."""
+    return (_parts(record)[0] + _theorem_header(record, polarity)).encode("utf-8")
 
 
 def lines(record: dict) -> tuple[int, int]:
