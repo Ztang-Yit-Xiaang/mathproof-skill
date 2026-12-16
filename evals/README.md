@@ -1,5 +1,7 @@
 # Evaluation suite
 
+For the separate [finite proof audit](hard-audit.md), use the paired local runner. It checks first errors, missing conditions and proposed counterexamples with frozen labels. The original 22-case suite below is unchanged.
+
 `cases.jsonl` contains one self-contained proof-audit case per line.
 
 ## Fields
