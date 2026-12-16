@@ -53,7 +53,7 @@ The verifier checks the manifest, ledgers, recorded roles and prompts, source by
 
 The offline scorer requires a complete case × seed × arm grid and never calls a model. Run it only after verification. A paired win requires the later arm alone to get all four fields correct, namely argument verdict, first bad step, vacuity and claim polarity. A failed or abstaining answer earns no correctness credit. Null and always-invalid controls cover verdicts only.
 
-- `candidate` counts clean final Lean feedback under reduced imports. A proof needs a separate passing gate result for its source.
+- `candidate` counts clean final Lean feedback under reduced imports. A proof needs a separate passing gate result for its source. When extending the tactic menu, treat `apply?` suggestions with care. Lean may exit successfully after inserting a placeholder. If Lean reports `hasSorry` without any visible goals or errors, `lean try` preserves the warning, adds a `mathproof.incompleteProof` diagnostic and returns exit 1.
 - `false_accept` counts a VALID answer or a claim polarity on a false original, including an abstention that chooses claim polarity. `false_promotion` tracks authoritative headlines that should be impossible in this local trial.
 - `changed` compares initial and final proof source bytes. It does not grade a change of opinion or attribute causation.
 - `open_patches` counts outstanding findings. The three-call policy ends before a fresh challenger can certify a repair.
