@@ -24,7 +24,7 @@ def require(value, problem):
 def source_for(record, answer, count):
     from mathproof_core import statement
     pilot.validate(answer, pilot.schema(count, False))
-    polarity = answer["polarity"]
+    polarity = answer["polarity"] if count else "claim"
     return (statement.target(record, polarity),
             statement.solution_prefix(record, polarity) + pilot.proof(answer).encode())
 
@@ -80,7 +80,7 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
                "informal_audit", "note", "failed_route", "budget_stop"}
     require(all(e["kind"] in allowed and e["claim"] in (None, claim) for e in events),
             "unexpected ledger entry")
-    record = statement.build(claim, "pilot_target", target)
+    record = statement.build(claim, "pilot_target", target, config.get("preamble", ""))
     require(statement.load(ledger, claim) == record, "target mismatch")
     replayed = replay.verify_investigation(ledger.directory)
     status = raw["status"]

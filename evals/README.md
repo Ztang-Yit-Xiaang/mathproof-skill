@@ -1,5 +1,7 @@
 # Evaluation suite
 
+The [external Lean proof comparison](proof-floor.md) runs a matched model-plus-Lean baseline and Loop 1 on a pinned miniF2F-v2s validation sample. It scores locally checked proofs of the original statements.
+
 For the separate [finite proof audit](hard-audit.md), use the paired local runner. It checks first errors, missing conditions and proposed counterexamples with frozen labels. The original 22-case suite below is unchanged.
 
 `cases.jsonl` contains one self-contained proof-audit case per line.
