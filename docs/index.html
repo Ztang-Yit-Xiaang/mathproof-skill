@@ -17,8 +17,8 @@
 <meta property="og:image:alt" content="MathProof Skill: an audit card flagging the first unsupported step of a proof, marked INVALID and LEAN-CHECKED">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://ztang-yit-xiaang.github.io/mathproof-skill/assets/og.png">
-<meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d3b6a'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%23fff' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232853c5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' stroke='%23fff' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -30,27 +30,17 @@
 </script>
 <style>
 :root{
-  --bg:#fbfaf7; --surface:#ffffff; --sunk:#f3f1ec; --ink:#1b1d22; --ink-2:#4a4f5a; --ink-3:#7a808c;
-  --line:#e4e1d9; --accent:#1d3b6a; --accent-ink:#ffffff; --accent-soft:#e7edf6;
-  --ok:#1f7a4d; --ok-soft:#e5f3eb; --bad:#b4342d; --bad-soft:#fbe9e7; --warn:#97650d; --warn-soft:#fbf1dc;
-  --code-bg:#f5f3ee; --shadow:0 1px 2px rgba(20,22,30,.05),0 6px 24px rgba(20,22,30,.06);
+  --bg:#050912;--surface:#101b30;--sunk:#122036;--ink:#f6f9ff;--ink-2:#bbc7de;--ink-3:#97a9c7;
+  --line:#263854;--accent:#91d9ff;--ok:#81efc2;--bad:#ff9d83;--warn:#ffcf86;--code-bg:#080f1d;
   --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
   --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#111317; --surface:#181b21; --sunk:#14161b; --ink:#e9e7e2; --ink-2:#b4b6bd; --ink-3:#868a94;
-    --line:#2a2e37; --accent:#8fb3ec; --accent-ink:#0f1726; --accent-soft:#1c2738;
-    --ok:#6cc79a; --ok-soft:#16281f; --bad:#f08a80; --bad-soft:#2d1917; --warn:#e2b45e; --warn-soft:#2b2312;
-    --code-bg:#15181d; --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px rgba(0,0,0,.25);
-  }
-}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-padding-top:72px;overflow-wrap:anywhere}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
-.wrap{max-width:1080px;margin:0 auto;padding-inline:20px}
+.wrap{max-width:1200px;margin:0 auto;padding-inline:clamp(18px,3vw,36px)}
 h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:-.01em;line-height:1.2;margin:0}
 h2{font-size:clamp(1.6rem,3.2vw,2.2rem);margin-bottom:.4em}
 h3{font-size:1.2rem}
@@ -58,401 +48,588 @@ p{margin:.6em 0}
 code,pre{font-family:var(--mono);font-size:.86em}
 :not(pre)>code{background:var(--sunk);border:1px solid var(--line);padding:.08em .35em;border-radius:5px}
 pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;line-height:1.55;margin:.8em 0}
-.lede{color:var(--ink-2);font-size:1.08rem;max-width:68ch}
-.eyebrow{font:600 .74rem/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin-bottom:.9em}
-section{padding-block:72px;border-top:1px solid var(--line)}
-
-/* nav */
-nav.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav.top .wrap{display:flex;align-items:center;gap:20px;height:56px}
-.brand{font:700 1.05rem var(--serif);color:var(--ink);text-decoration:none;display:flex;align-items:center;gap:9px}
-.brand svg{flex:none}
-nav.top .links{margin-left:auto;display:flex;gap:18px;align-items:center}
-nav.top .links a{color:var(--ink-2);text-decoration:none;font-size:.92rem}
-nav.top .links a:hover{color:var(--ink)}
-@media (max-width:640px){nav.top .links a.opt{display:none}}
-
-/* buttons */
-.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:9px;font:600 .95rem var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer}
-.btn.primary{background:var(--accent);color:var(--accent-ink)}
-.btn.ghost{border-color:var(--line);color:var(--ink);background:var(--surface)}
-.btn:hover{filter:brightness(1.08)}
-
-/* hero */
-.hero{padding-block:76px 64px;border-top:0}
-.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
-@media (max-width:900px){.hero-grid{grid-template-columns:1fr}}
-.hero h1{font-size:clamp(2.2rem,5.4vw,3.6rem);font-weight:700}
-.hero h1 em{font-style:italic;color:var(--accent);font-weight:600}
-.hero .lede{margin-top:18px}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
-.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-.badges span{font:500 .8rem var(--sans);color:var(--ink-2);border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:var(--surface)}
-
-/* audit card */
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
-.audit{padding:22px 22px 18px}
-.audit .lbl{font:600 .72rem var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
-.audit .claim{font-family:var(--serif);font-size:1.12rem;margin:.35em 0 1em}
-.step{display:flex;gap:12px;padding:9px 0;border-top:1px dashed var(--line);font-size:.95rem}
-.step .n{font:500 .8rem var(--mono);color:var(--ink-3);width:22px;flex:none;padding-top:2px}
-.step.bad{background:var(--bad-soft);margin-inline:-22px;padding-inline:22px;border-top-color:transparent}
-.step.bad .n{color:var(--bad)}
-.why{font-size:.86rem;color:var(--bad);margin-top:3px}
-.verdict{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.tag{font:600 .74rem var(--mono);padding:4px 9px;border-radius:6px;letter-spacing:.02em}
-.tag.bad{background:var(--bad-soft);color:var(--bad)}
-.tag.ok{background:var(--ok-soft);color:var(--ok)}
-.tag.warn{background:var(--warn-soft);color:var(--warn)}
-.tag.neutral{background:var(--sunk);color:var(--ink-2)}
-
-/* problem */
-.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-@media (max-width:820px){.two{grid-template-columns:1fr}}
-.rule{border-left:3px solid var(--accent);padding:6px 0 6px 18px;font-family:var(--serif);font-size:1.18rem;color:var(--ink);margin:1.2em 0}
-
-/* pipeline */
-.pipe{display:flex;flex-wrap:wrap;gap:0;margin-top:28px;counter-reset:s}
-.pipe .st{flex:1 1 150px;position:relative;padding:16px 16px 16px 16px;background:var(--surface);border:1px solid var(--line);margin:-1px 0 0 -1px}
-.pipe .st:first-child{border-radius:12px 0 0 12px}
-.pipe .st:last-child{border-radius:0 12px 12px 0;background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
-@media (max-width:820px){.pipe .st,.pipe .st:first-child,.pipe .st:last-child{border-radius:0;flex-basis:50%}}
-.st b{display:block;font:600 .95rem var(--sans);margin-bottom:3px}
-.st b::before{counter-increment:s;content:counter(s) " ";font:500 .78rem var(--mono);color:var(--ink-3);margin-right:4px}
-.st span{font-size:.86rem;color:var(--ink-2);line-height:1.45;display:block}
-
-/* examples tabs */
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:26px 0 0}
-.tabs button{font:500 .9rem var(--sans);padding:8px 14px;border-radius:9px 9px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--sunk);color:var(--ink-2);cursor:pointer}
-.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;position:relative;top:1px}
-.panel{padding:24px;border-radius:0 12px 12px 12px}
-.panel blockquote{margin:0 0 .8em;font-family:var(--serif);font-size:1.1rem}
-.panel .verdict{margin:0 0 12px}
-.out{color:var(--ink-2)}
-.out .pass{color:var(--ok);font-weight:600}
-.out .fail{color:var(--bad);font-weight:600}
-
-/* showcase */
-.lemmas{width:100%;border-collapse:collapse;font-size:.95rem}
-.lemmas th,.lemmas td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-.lemmas th{font:600 .74rem var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
-.lemmas td:last-child{white-space:nowrap}
-.tablebox{overflow-x:auto;margin-top:18px}
-.theorem{padding:24px 26px;margin-top:22px}
-.theorem .hd{font:600 .78rem var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
-.theorem p{font-family:var(--serif);font-size:1.08rem}
-.found{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
-@media (max-width:820px){.found{grid-template-columns:1fr}}
-.found .card{padding:20px 22px}
-.found h3{font-size:1.08rem;margin-bottom:.3em}
-
-/* checker */
-.checks{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
-.checks li{display:flex;gap:10px;align-items:flex-start}
-.checks li::before{content:"";flex:none;width:18px;height:18px;margin-top:4px;border-radius:5px;background:var(--ok-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='%231f7a4d' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
-
-/* stats */
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:26px}
-@media (max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
-.stat{padding:18px}
-.stat b{display:block;font:700 2rem/1.1 var(--serif);color:var(--accent)}
-.stat span{font-size:.88rem;color:var(--ink-2)}
-
-/* install */
-.agents{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
-@media (max-width:720px){.agents{grid-template-columns:1fr}}
-.agents .card{padding:16px 18px}
-.agents code{font-size:.8rem}
-.copy{position:relative}
-.copy button{position:absolute;top:8px;right:8px;font:500 .78rem var(--sans);padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);cursor:pointer}
+/* navigation */
+nav.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 93%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav.top .wrap,.brand,nav .links,.replay{display:flex;align-items:center}
+nav.top .wrap{gap:16px;height:72px}
+.brand{font:700 1.32rem var(--serif);color:var(--ink);gap:10px;letter-spacing:-.03em}
+nav a{text-decoration:none}
+nav .links{margin-left:auto;gap:clamp(18px,2.6vw,36px)}
+nav .links a{color:var(--ink-2);font:500 .9rem var(--sans);display:flex;align-items:center;min-height:44px}
+nav .links a:hover,nav .links a[aria-current]{color:var(--accent)}
+nav .links .repo{color:var(--ink);border:1px solid var(--line);border-radius:9px;gap:8px;padding:0 14px;background:var(--surface)}
+.progress{height:2px;background:var(--accent);position:absolute;bottom:-1px;width:100%;transform:scaleX(0);transform-origin:left}
+:focus-visible,.journey :focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+@media (max-width:760px){nav .links a.opt{display:none}nav.top .wrap{height:60px}.brand{font-size:1.1rem}}
+@media (max-width:440px){nav .links .repo{padding:0 10px}nav .repo span{display:none}}
 
 footer{border-top:1px solid var(--line);padding-block:36px 48px;color:var(--ink-3);font-size:.9rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
 .katex{font-size:1.04em}
-.hero-grid>*,.two>*,.found>*,.agents>*{min-width:0}
 .katex-display{overflow-x:auto;overflow-y:hidden}
+/* Keep the full document readable without scripts or motion. */
+@media(prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  nav a,.replay{transition:color .2s,background-color .2s,border-color .2s}
+  .arrive{animation:arrive .48s cubic-bezier(.2,.65,.28,1) both}
+}
+@keyframes arrive{from{transform:translateY(16px);opacity:.25}to{transform:translateY(0);opacity:1}}
 </style>
+<link rel="stylesheet" href="journey.css">
+<link rel="stylesheet" href="chapters.css">
+<script defer src="journey.js"></script>
 </head>
 <body>
 
 <nav class="top">
   <div class="wrap">
     <a class="brand" href="#">
-      <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor" style="color:var(--accent)"/><path d="M9 16.5l4.5 4.5L23 11" stroke="var(--bg)" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 16.5l4.5 4.5L23 11" stroke="#061225" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       MathProof Skill
     </a>
-    <div class="links">
-      <a class="opt" href="#how">How it works</a>
-      <a class="opt" href="#examples">Examples</a>
-      <a class="opt" href="#showcase">Showcase</a>
+    <button class="menu" hidden aria-controls="page-links" aria-expanded="false">Menu</button>
+    <div class="links" id="page-links">
+      <a class="opt" href="#examples">Demo</a>
+      <a class="opt" href="#loops">Three loops</a>
+      <a class="opt" href="#showcase">Lean proof</a>
+      <a class="opt" href="#cases">Case studies</a>
       <a href="#install">Install</a>
-      <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill">GitHub</a>
+      <a class="repo" aria-label="GitHub" href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill"><svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub</span></a>
     </div>
   </div>
+  <div class="progress" aria-hidden="true"></div>
 </nav>
 
-<header class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <div class="eyebrow">An open-source skill for AI agents · Lean 4 + Mathlib</div>
-      <h1>Break a proof <em>before</em> you trust it.</h1>
-      <p class="lede" style="font-size:1.2rem;color:var(--ink)"><strong>Have a well-defined problem? This skill helps your agent prove it or disprove it, and checks the answer in Lean.</strong></p>
-      <p class="lede">AI-written proofs fail quietly: the algebra looks polished, but one unsupported implication is buried in the middle. MathProof Skill makes your agent audit every step adversarially, find the <strong>first</strong> step that isn't earned, and then machine-check the result in Lean.</p>
-      <div class="cta">
-        <a class="btn primary" href="#install">Install in one command</a>
-        <a class="btn ghost" href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill">
-          <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
-          View on GitHub
-        </a>
+<header id="examples" class="journey" aria-label="MathProof Skill audit walkthrough">
+  <div class="screen">
+    <div class="film">
+      <div class="visual" aria-hidden="true">
+        <canvas id="landscape" width="720" height="600"></canvas>
+        <div class="caption"><span>@mathproof-skill</span> Audit my gradient descent proof.<i></i></div>
+        <div class="window composer">
+          <div class="file"><span class="agent-dot"></span> You <span>Example prompt</span></div>
+          <p class="typed"></p>
+          <div class="message-end">MathProof Skill &nbsp;·&nbsp; AUDIT <span>↵</span></div>
+        </div>
+        <div class="window plan">
+          <div class="file"><span class="agent-dot"></span> MathProof <span>Assumption ledger</span></div>
+          <p>Real Hilbert space · Convex, differentiable <i>f</i><br>L-Lipschitz gradient · L &gt; 0 · Step 1/L</p>
+          <ol>
+            <li>Derive one-step progress <b>$g_{i+1} \le D_i - D_{i+1}$</b></li>
+            <li>Sum and telescope <b>$\sum_{i=1}^k g_i \le D_0$</b></li>
+            <li>Check the last iterate <b>$g_k \le \text{average}$?</b></li>
+          </ol>
+        </div>
+        <div class="window fault">
+          <div class="file"><span class="agent-dot"></span> MathProof <span>Step 3 · Incomplete</span></div>
+          <div class="test-bars">
+            <div style="--height:25%"><b>1</b></div>
+            <div style="--height:25%"><b>1</b></div>
+            <div style="--height:100%"><b>4</b></div>
+            <span>Mean 2</span>
+          </div>
+          <strong>4 &gt; 2 &nbsp;·&nbsp; The last value exceeds the mean.</strong>
+          <p>Python test · 56 of 125 triples from {0, 1, 2, 3, 4} fail this step.</p>
+        </div>
+        <div class="diagram">
+          <svg viewBox="0 0 520 390" fill="none">
+            <g class="wires" stroke="#8bbdff" stroke-width="2">
+              <path pathLength="1" d="M128 68V117"/>
+              <path pathLength="1" d="M388 68V117"/>
+              <path pathLength="1" d="M235 147H281"/>
+              <path pathLength="1" d="M128 177V201Q128 215 142 215H241Q260 215 260 234"/>
+              <path pathLength="1" d="M388 177V201Q388 215 374 215H279Q260 215 260 234"/>
+              <path pathLength="1" d="M260 294V334"/>
+            </g>
+            <g fill="#0a1326" stroke="#41669a" stroke-width="1.4">
+              <rect x="21" y="8" width="214" height="60" rx="12"/>
+              <rect x="281" y="8" width="214" height="60" rx="12"/>
+              <rect x="21" y="117" width="214" height="60" rx="12"/>
+              <rect x="281" y="117" width="214" height="60" rx="12"/>
+              <rect x="137" y="234" width="246" height="60" rx="12" stroke="#86e5ff"/>
+              <rect x="120" y="334" width="280" height="53" rx="12" stroke="#8ef5ca"/>
+            </g>
+            <g fill="#dbeaff" text-anchor="middle" font-size="16">
+              <text x="128" y="44">Smoothness</text><text x="388" y="44">Convexity</text>
+              <text x="128" y="153">Sufficient decrease</text><text x="388" y="153">One-step bound</text>
+              <text x="260" y="271" fill="#86e5ff">Lyapunov induction</text>
+              <text x="260" y="367" fill="#8ef5ca">Last iterate · O(1/k)</text>
+            </g>
+          </svg>
+        </div>
+        <div class="terminal">
+          <div class="file">Optimization003.lean</div>
+          <pre><span>theorem</span> gd_rate' (k : ℕ) (hk : 0 &lt; k) :
+  f (x k) - f xstar ≤
+    L * ‖x 0 - xstar‖ ^ 2 / (2 * k) := <span>by</span>
+  <span>have</span> h := gd_rate hL0 hf hL x hx hconv
+    (xstar := xstar) k
+  <span>have</span> hk' : (0 : ℝ) &lt; k := <span>by</span> exact_mod_cast hk
+  rw [le_div_iff₀ (<span>by</span> positivity)]
+  linarith</pre>
+          <div class="passed">✓ PASS &nbsp;·&nbsp; 7 declarations checked</div>
+          <small>propext · Classical.choice · Quot.sound</small>
+        </div>
       </div>
-      <div class="badges"><span>Claude Code</span><span>Codex</span><span>Antigravity</span><span>MIT licensed</span></div>
+      <div class="chapters">
+        <div class="scene opening">
+          <div class="kicker">MathProof Skill &nbsp; / &nbsp; Guided demo</div>
+          <h1>Break a proof<br><em>before</em> you trust it.</h1>
+          <p>Watch an AI agent audit a gradient descent proof, catch a missing step and check the repair in Lean 4.</p>
+          <button type="button" class="start">Scroll through the audit <span aria-hidden="true">↓</span></button>
+        </div>
+        <div class="scene">
+          <div class="kicker">01 &nbsp; / &nbsp; You · Submit a draft</div>
+          <h2>Start with your argument.</h2>
+          <p>Give your agent the assumptions and your draft. Ask it to find the first unsupported step before it attempts a repair.</p>
+          <button class="copy-prompt" type="button" data-copy="prompt" aria-describedby="prompt">Copy prompt</button>
+        </div>
+        <div class="scene">
+          <div class="kicker">02 &nbsp; / &nbsp; MathProof · Decompose</div>
+          <h2>What does each step need?</h2>
+          <p>The agent records the assumptions and separates the draft into three obligations. Write $g_i=f(x_i)-f(x^\star)$ for the objective gap and $D_i=\tfrac L2\|x_i-x^\star\|^2$.</p>
+          <p>The first two steps bound the sum. The third needs a reason to single out $g_k$.</p>
+        </div>
+        <div class="scene">
+          <div class="kicker">03 &nbsp; / &nbsp; MathProof · First unsupported step</div>
+          <h2>An average can hide a jump.</h2>
+          <p>The agent freezes the argument at step 3. For the numbers $1,1,4$, the average is 2 but the last value is 4.</p>
+          <p>This tests the inference alone. To apply it to gradient descent, we need to show that the gaps never increase.</p>
+        </div>
+        <div class="scene">
+          <div class="kicker">04 &nbsp; / &nbsp; MathProof · Repair and retest</div>
+          <h2>Prove the missing link.</h2>
+          <p>Smoothness and the step size $1/L$ give</p>
+          <div class="math">$$g_{i+1}\le g_i-\frac{\|\nabla f(x_i)\|^2}{2L}.$$</div>
+          <p>Now $g_k$ is at most the average. The agent combines this decrease with the one-step bound to prove $k g_k+D_k\le D_0$ by induction.</p>
+        </div>
+        <div class="scene">
+          <div class="kicker">05 &nbsp; / &nbsp; Lean 4 + Mathlib · Recorded check</div>
+          <h2>The repair passes.</h2>
+          <div class="math">$$f(x_k)-f(x^\star)\le\frac{L\|x_0-x^\star\|^2}{2k}$$</div>
+          <p>The draft remains <strong>incomplete</strong>. Lean checked the repaired theorem for $k\ge 1$. It holds for any reference point $x^\star$, even without assuming minimality.</p>
+          <a class="inspect" href="#showcase">Explore the proof and rerun the check →</a>
+        </div>
+      </div>
     </div>
-
-    <div class="card audit" aria-label="Example audit">
-      <div class="lbl">Submitted proof</div>
-      <div class="claim">Every continuous function on $(0,1)$ attains a maximum.</div>
-      <div class="step"><span class="n">1</span><div>Let $f$ be continuous on $(0,1)$.</div></div>
-      <div class="step bad"><span class="n">2</span><div>By the extreme value theorem, $f$ attains a maximum.
-        <div class="why">✗ First unsupported step: EVT needs a compact domain; $(0,1)$ is not closed.</div></div></div>
-      <div class="step"><span class="n">3</span><div>Counterexample: $f(x)=x$ has no maximum on $(0,1)$.</div></div>
-      <div class="verdict"><span class="tag bad">INVALID</span><span class="tag ok">LEAN-CHECKED</span><span class="tag neutral">axioms: propext, choice, Quot.sound</span></div>
+    <div class="controls">
+      <div class="rail" role="group" aria-label="Jump to an audit stage">
+        <button>Intro</button><button>Prompt</button><button>Plan</button><button>Gap</button><button>Repair</button><button>Lean</button>
+      </div>
+      <a class="skip" href="#loops">Three loops ↓</a>
     </div>
   </div>
 </header>
 
-<section id="problem">
-  <div class="wrap two">
-    <div>
-      <div class="eyebrow">The problem</div>
-      <h2>Fluent is not the same as correct.</h2>
-      <p>Language models are trained to reach the requested conclusion. Ask one for a proof and you usually get one, even when the claim is false. The failure is rarely an arithmetic slip. It is a theorem applied outside its hypotheses, a limit swapped without justification, an "obviously" that isn't.</p>
-      <p>And an informal audit, however careful, is still informal. So the skill doesn't stop there.</p>
+<section id="loops" class="journey loops" aria-label="Three nested research loops">
+  <div class="screen">
+    <div class="film">
+      <div class="visual" aria-hidden="true">
+        <svg class="orbits" viewBox="0 0 560 560" fill="none">
+          <defs>
+            <radialGradient id="bloom"><stop stop-color="currentColor" stop-opacity=".14"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>
+          </defs>
+          <circle cx="280" cy="280" r="278" fill="url(#bloom)"/>
+          <g class="orbit inner">
+            <circle r="105" cx="280" cy="280"/>
+            <path class="trail" d="M280 175a105 105 0 1 1 0 210a105 105 0 1 1 0-210" pathLength="1"/>
+            <path class="arrow" d="M374 273l11 12 10-12M164 287l11-12 11 12"/>
+            <circle class="bead" cx="280" cy="175" r="6"/>
+            <text x="280" y="182">1 · Prove</text><text x="280" y="392">Repair</text>
+          </g>
+          <g class="orbit middle">
+            <circle r="176" cx="280" cy="280"/>
+            <path class="trail" d="M280 104a176 176 0 1 0 0 352a176 176 0 1 0 0-352" pathLength="1"/>
+            <path class="arrow" d="M93 273l11 12 11-12M445 287l11-12 11 12"/>
+            <circle class="bead" cx="280" cy="104" r="6"/>
+            <text x="280" y="111">2 · Literature</text><text x="280" y="463">Revise the claim</text>
+          </g>
+          <g class="orbit outer">
+            <circle r="247" cx="280" cy="280"/>
+            <path class="trail" d="M280 33a247 247 0 1 1 0 494a247 247 0 1 1 0-494" pathLength="1"/>
+            <path class="arrow" d="M516 273l11 12 11-12M22 287l11-12 11 12"/>
+            <circle class="bead" cx="280" cy="33" r="6"/>
+            <text x="280" y="40">3 · Generalize</text><text x="280" y="534">New question</text>
+          </g>
+          <g class="core" data-core="1">
+            <path d="M280 227l24 10v20q0 19-24 32-24-13-24-32v-20zM268 256l9 9 16-18" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+            <text x="280" y="320">Retest</text>
+          </g>
+          <g class="core" data-core="2">
+            <path d="M280 243q-16-13-36-8v44q20-5 36 8 16-13 36-8v-44q-20-5-36 8v44" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+            <text x="280" y="320">Scope</text>
+          </g>
+          <g class="core" data-core="3">
+            <path d="M280 282v-22m0 0-24-23m24 23 24-23m-48 13v-13h13m22 0h13v13" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+            <text x="280" y="320">Extend</text>
+          </g>
+          <g class="branches">
+            <text x="138" y="261">R / Python</text>
+            <text x="422" y="261">Lean 4</text>
+          </g>
+        </svg>
+      </div>
+      <div class="chapters">
+        <div class="scene">
+          <div class="kicker">Loop 1 of 3 &nbsp; / &nbsp; Working today</div>
+          <h2>Proof and falsification</h2>
+          <p>Is the last value at most the mean? Test integers from 0 to 4, then apply the decrease condition from the repair.</p>
+          <div class="choice" id="triple-filter" role="group" aria-label="Filter the triples">
+            <button aria-pressed="true">All triples</button>
+            <button aria-pressed="false">Nonincreasing</button>
+          </div>
+          <div class="sample-grid" aria-hidden="true"></div>
+          <p class="result" role="status">56 of 125 fail. For (1, 1, 4), the last value is twice the mean.</p>
+          <div class="feedback">Fail → Repair → Retest → Prove ↺</div>
+        </div>
+        <div class="scene">
+          <div class="kicker">Loop 2 of 3 &nbsp; / &nbsp; Partly available</div>
+          <h2>Hypotheses and knowledge</h2>
+          <p>Use <strong>RESEARCH</strong> mode to check assumptions in the literature. Here, did Lean need a minimizer?</p>
+          <div class="choice" id="scope-filter" role="group" aria-label="Compare the reference point">
+            <button aria-pressed="true">User prompt</button>
+            <button aria-pressed="false">Lean theorem</button>
+          </div>
+          <div class="scope" aria-live="polite">
+            <p><strong>Assume $x^\star$ minimizes $f$.</strong> The gap measures how far the objective is from its best value.</p>
+            <p hidden><strong>Take any $x^\star$ in the space.</strong> The same bound holds, but the difference can now be negative.</p>
+          </div>
+          <div class="feedback">Planned · M2 &nbsp; Literature ⇄ Conjecture</div>
+        </div>
+        <div class="scene">
+          <div class="kicker">Loop 3 of 3 &nbsp; / &nbsp; Planned · M3</div>
+          <h2>Research frontier</h2>
+          <p>The proof works for any reference point. Can we vary the step size too?</p>
+          <p class="followup" id="next-prompt">@mathproof-skill Let f be convex with L-Lipschitz gradient (L &gt; 0) on a real Hilbert space. For xₖ₊₁ = xₖ − ηₖ∇f(xₖ), 0 &lt; ηₖ ≤ 1/L, bound f(xₖ) − f(x*) for any x*. When does the bound decay as O(1/k)?</p>
+          <div class="next-actions">
+            <button class="copy-prompt" type="button" data-copy="next-prompt">Copy next prompt</button>
+            <a class="inspect" data-example="next-prompt" href="#install">Try in your agent ↓</a>
+          </div>
+        </div>
+      </div>
     </div>
-    <div>
-      <div class="eyebrow">The rule</div>
-      <div class="rule">When a step is challenged, freeze the proof immediately before it and re-derive the step using only facts already available. Later algebra cannot rescue an unsupported step.</div>
-      <p>Then formalize. A passing Lean check, with only the standard axioms, is the only thing the skill calls <em>machine-checked</em>. And because a correct proof of the wrong statement verifies nothing, every check comes with a fidelity table comparing the Lean statement to the informal one.</p>
-    </div>
-  </div>
-</section>
-
-<section id="why">
-  <div class="wrap">
-    <div class="eyebrow">Why not just ask an LLM?</div>
-    <h2>You trust the checker, not the prose.</h2>
-    <p>A chatbot gives a fluent answer you must still check yourself, and rarely says it is unsure. MathProof Skill adds:</p>
-    <ul class="checks">
-      <li><span><strong>The exact first failing step plus a counterexample</strong>, pinpointing where reasoning breaks down rather than offering vague skepticism.</span></li>
-      <li><span><strong>A Lean 4 proof or refutation checked by the kernel</strong>, where the checker rejects <code>sorry</code>, custom axioms, and <code>native_decide</code>.</span></li>
-      <li><span><strong>A fidelity check comparing the Lean statement with the original question</strong>, ensuring it cannot quietly prove an easier theorem.</span></li>
-      <li><span><strong>Honest labels</strong> (<code>LEAN-CHECKED (partial)</code>, <code>NOT FORMALIZED</code>, <code>UNVERIFIED</code>) instead of a confident guess.</span></li>
-    </ul>
-  </div>
-</section>
-
-<section id="how">
-  <div class="wrap">
-    <div class="eyebrow">How it works</div>
-    <h2>A pipeline that tries to say no.</h2>
-    <p class="lede">Four modes — <code>PROVE</code>, <code>AUDIT</code>, <code>EXPLAIN</code>, <code>RESEARCH</code> — share one workflow. Every verdict carries a Lean status.</p>
-    <div class="pipe">
-      <div class="st"><b>Assumptions</b><span>Type every object; write down every hypothesis.</span></div>
-      <div class="st"><b>Adversarial audit</b><span>Hunt edge cases and counterexamples first.</span></div>
-      <div class="st"><b>Dependency map</b><span>Each step cites only what is already earned.</span></div>
-      <div class="st"><b>Proof</b><span>Construct, or inspect without silent repair.</span></div>
-      <div class="st"><b>Second audit</b><span>Attack the finished argument again.</span></div>
-      <div class="st"><b>Lean check</b><span>Formalize, prove, audit axioms and fidelity.</span></div>
-    </div>
-    <div class="verdict" style="margin-top:22px">
-      <span class="tag ok">VALID</span><span class="tag bad">INVALID</span><span class="tag warn">CONDITIONALLY VALID</span><span class="tag warn">INCOMPLETE</span><span class="tag neutral">UNVERIFIED</span>
-      <span style="width:12px"></span>
-      <span class="tag ok">LEAN-CHECKED</span><span class="tag warn">LEAN-CHECKED (partial)</span><span class="tag bad">LEAN-FAILED</span><span class="tag neutral">NOT FORMALIZED</span>
-    </div>
-  </div>
-</section>
-
-<section id="examples">
-  <div class="wrap">
-    <div class="eyebrow">Examples</div>
-    <h2>Real runs, real checker output.</h2>
-    <p class="lede">Each example is a benchmark case. The Lean code lives in <code>lean/MathProofSkill/Evals/</code>, and the output is from <code>lean_check.py</code>.</p>
-
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" aria-controls="ex1">Refuting a claim</button>
-      <button role="tab" aria-selected="false" aria-controls="ex2">Accepting a proof</button>
-      <button role="tab" aria-selected="false" aria-controls="ex3">Probability trap</button>
-      <button role="tab" aria-selected="false" aria-controls="ex4">Honest scope</button>
-      <button role="tab" aria-selected="false" aria-controls="ex5">Fake proof</button>
-    </div>
-
-    <div class="card panel" id="ex1" role="tabpanel">
-      <div class="verdict"><span class="tag bad">INVALID</span><span class="tag ok">LEAN-CHECKED</span></div>
-      <blockquote>Every continuous function on $(0,1)$ attains a maximum.</blockquote>
-      <p>The extreme value theorem needs a compact domain. The skill formalizes the claim itself and proves its negation, using $f=\mathrm{id}$:</p>
-<pre><code>def Claim : Prop :=
-  ∀ f : ℝ → ℝ, ContinuousOn f (Ioo 0 1) → ∃ x ∈ Ioo (0 : ℝ) 1, IsMaxOn f (Ioo 0 1) x
-
-theorem claim_false : ¬ Claim := by
-  intro h
-  obtain ⟨x, ⟨hx0, hx1⟩, hmax⟩ := h id continuousOn_id
-  have hy : (x + 1) / 2 ∈ Ioo (0 : ℝ) 1 := ⟨by linarith, by linarith⟩
-  have : (x + 1) / 2 ≤ x := hmax hy
-  linarith</code></pre>
-<pre class="out"><code><span class="pass">PASS</span>: lean/MathProofSkill/Evals/Analysis001.lean
-  …Analysis001.Claim : Prop
-    := ∀ (f : ℝ → ℝ), ContinuousOn f (Set.Ioo 0 1) → ∃ x ∈ Set.Ioo 0 1, IsMaxOn f (Set.Ioo 0 1) x
-  …Analysis001.claim_false : ¬…Analysis001.Claim
-    axioms: propext, Classical.choice, Quot.sound</code></pre>
-      <p>The checker prints the body of <code>Claim</code>, so you can confirm the refuted statement is the informal one and not a weaker look-alike.</p>
-    </div>
-
-    <div class="card panel" id="ex2" role="tabpanel" hidden>
-      <div class="verdict"><span class="tag ok">VALID</span><span class="tag ok">LEAN-CHECKED</span></div>
-      <blockquote>The square of an even integer is even. <em>Proof:</em> $n=2k\Rightarrow n^2=2(2k^2)$.</blockquote>
-      <p>A skeptical auditor must also accept correct work. The fidelity check catches one encoding detail: Mathlib defines <code>Even n</code> as $\exists r,\ n=r+r$, not $n=2r$.</p>
-<pre><code>theorem even_sq (n : ℤ) (h : Even n) : Even (n ^ 2) := by
-  obtain ⟨k, rfl⟩ := h          -- n = k + k
-  exact ⟨2 * k ^ 2, by ring⟩    -- (k + k)^2 = 2k^2 + 2k^2</code></pre>
-    </div>
-
-    <div class="card panel" id="ex3" role="tabpanel" hidden>
-      <div class="verdict"><span class="tag bad">INVALID</span><span class="tag ok">LEAN-CHECKED</span></div>
-      <blockquote>For every square-integrable $X$, $\mathbb{E}[X^2]=(\mathbb{E}[X])^2$.</blockquote>
-      <p>Counterexample: $X=\pm1$ with probability $\tfrac12$ each, so $\mathbb{E}[X]=0$ but $\mathbb{E}[X^2]=1$. The Lean file builds that probability space, proves $X\in L^2$, computes both moments, and derives <code>¬ Claim</code>:</p>
-<pre><code>theorem mean_X : ∫ b, X b ∂P = 0 := by rw [integral_P]; norm_num [X]
-theorem second_moment_X : ∫ b, X b ^ 2 ∂P = 1 := by rw [integral_P]; norm_num [X]
-
-theorem claim_false : ¬ Claim := by
-  intro h
-  have := h X X_memLp
-  rw [mean_X, second_moment_X] at this
-  norm_num at this</code></pre>
-    </div>
-
-    <div class="card panel" id="ex4" role="tabpanel" hidden>
-      <div class="verdict"><span class="tag ok">VALID</span><span class="tag warn">LEAN-CHECKED (partial: simple graphs)</span></div>
-      <blockquote>In a finite undirected graph, the degrees sum to twice the number of edges.</blockquote>
-      <p>Mathlib's <code>SimpleGraph</code> has no loops or multi-edges, so the Lean theorem covers only part of the claim. The skill says so instead of overclaiming:</p>
-      <div class="tablebox"><table class="lemmas">
-        <tr><th>Informal</th><th>Lean</th><th>Match</th></tr>
-        <tr><td>finite graph</td><td><code>[Fintype V]</code></td><td>faithful</td></tr>
-        <tr><td>undirected graph</td><td><code>SimpleGraph V</code></td><td><strong>partial</strong>: no loops or multi-edges</td></tr>
-        <tr><td>sum of degrees = 2·edges</td><td><code>∑ v, G.degree v = 2 * G.edgeFinset.card</code></td><td>faithful</td></tr>
-      </table></div>
-    </div>
-
-    <div class="card panel" id="ex5" role="tabpanel" hidden>
-      <div class="verdict"><span class="tag bad">checker FAIL</span></div>
-      <blockquote>A <code>sorry</code> hidden behind a custom tactic.</blockquote>
-      <p>The source contains no literal <code>sorry</code>, so a text search misses it. The axiom audit does not:</p>
-<pre><code>macro "trust_me" : tactic => `(tactic| exact sorryAx _ false)
-theorem t (n : Nat) : n * 1 = n := by trust_me</code></pre>
-<pre class="out"><code><span class="fail">FAIL</span>: tests/lean_check/fail_hidden_sorry.lean
-  ✗ Lean warning: declaration uses `sorry`
-  ✗ t depends on non-standard axioms: sorryAx</code></pre>
-      <p>The same audit rejects custom <code>axiom</code>s and <code>native_decide</code>.</p>
+    <div class="controls">
+      <div class="rail" role="group" aria-label="Explore the three research loops">
+        <button>1 · Proof</button><button>2 · Knowledge</button><button>3 · Frontier</button>
+      </div>
+      <a class="skip" href="#showcase">Lean proof ↓</a>
     </div>
   </div>
 </section>
 
-<section id="showcase">
+<main>
+<section id="showcase" class="chapter">
   <div class="wrap">
-    <div class="eyebrow">Graduate-level showcase</div>
-    <h2>The $O(1/k)$ rate of gradient descent, machine-checked.</h2>
-    <p class="lede">One of the most-cited results in first-order optimization, proved in <code>PROVE</code> mode as a chain of named lemmas, each mirrored by a Lean theorem. Nothing is assumed beyond Mathlib's definitions of convexity and Lipschitz continuity.</p>
-
-    <div class="card theorem">
-      <div class="hd">Theorem · Nesterov, <em>Lectures on Convex Optimization</em>, Thm 2.1.14</div>
-      <p>Let $f$ be convex and differentiable on a real Hilbert space, with $L$-Lipschitz gradient. Gradient descent $x_{k+1}=x_k-\frac1L\nabla f(x_k)$ satisfies</p>
-      <p style="text-align:center">$$f(x_k)-f(x^\star)\;\le\;\frac{L\,\|x_0-x^\star\|^2}{2k}\qquad(k\ge1).$$</p>
+    <div class="split">
+      <div>
+        <div class="eyebrow">Proof record &nbsp; / &nbsp; Optimization003</div>
+        <h2>What did Lean prove?</h2>
+        <p>For a convex, differentiable function on a real Hilbert space with $L$-Lipschitz gradient, $L&gt;0$, the step $x_{k+1}=x_k-\frac1L\nabla f(x_k)$ gives this bound for every $k\ge1$.</p>
+        <div class="bound">$$f(x_k)-f(x^\star)\;\le\;\frac{L\,\|x_0-x^\star\|^2}{2k}$$</div>
+        <p>The proof works for <strong>any reference point</strong> $x^\star$. On the opening surface, the origin is the minimizer. Move the slider to compare the actual gap with the bound.</p>
+        <a class="jump" href="#checker">Inspect the recorded check ↓</a>
+      </div>
+      <figure class="experiment">
+        <canvas width="720" height="600" aria-hidden="true"></canvas>
+        <figcaption>$f(u,v)=(u^2+4v^2)/2$ &nbsp; · &nbsp; $L=4$ &nbsp; · &nbsp; $x_0=(2.8,-0.96)$</figcaption>
+        <div class="readings">
+          <label for="iteration">Step <output id="k-value" for="iteration">4</output></label>
+          <span>Actual gap <output id="gap-value" for="iteration">0.3924</output></span>
+          <span>Upper bound <output id="bound-value" for="iteration">4.3808</output></span>
+        </div>
+        <input type="range" min="1" max="12" value="4" id="iteration" aria-label="Gradient descent iteration">
+      </figure>
     </div>
-
+    <div class="evidence">
+      <details>
+        <summary>Follow the repair through seven Lean declarations</summary>
+        <p>Write $f^\star=f(x^\star)$. The descent lemma supplies the missing decrease. Combining it with convexity bounds one step. Induction then bounds the Lyapunov function by its initial value.</p>
     <div class="tablebox"><table class="lemmas">
       <tr><th>Step</th><th>Statement</th><th>Lean</th></tr>
       <tr><td>Descent lemma</td><td>$f(y)\le f(x)+\langle\nabla f(x),y-x\rangle+\frac L2\|y-x\|^2$</td><td><code>descent_lemma</code></td></tr>
       <tr><td>First-order convexity</td><td>$f(x)+\langle\nabla f(x),y-x\rangle\le f(y)$</td><td><code>convex_first_order</code></td></tr>
       <tr><td>Sufficient decrease</td><td>$f(x_{k+1})\le f(x_k)-\frac1{2L}\|\nabla f(x_k)\|^2$</td><td><code>sufficient_decrease</code></td></tr>
       <tr><td>One-step progress</td><td>$f(x_{k+1})-f^\star\le\frac L2\bigl(\|x_k-x^\star\|^2-\|x_{k+1}-x^\star\|^2\bigr)$</td><td><code>one_step</code></td></tr>
-      <tr><td>Lyapunov bound</td><td>$\Phi_k=k(f(x_k)-f^\star)+\frac L2\|x_k-x^\star\|^2$ is nonincreasing</td><td><code>lyapunov</code></td></tr>
+      <tr><td>Lyapunov bound</td><td>$k(f(x_k)-f^\star)+\frac L2\|x_k-x^\star\|^2\le\frac L2\|x_0-x^\star\|^2$</td><td><code>lyapunov</code></td></tr>
       <tr><td>Rate</td><td>$k\,(f(x_k)-f^\star)\le\frac L2\|x_0-x^\star\|^2$</td><td><code>gd_rate</code>, <code>gd_rate'</code></td></tr>
     </table></div>
 
+        <p>Lean defines $a/0=0$. At $k=0$ the divided formula would require a nonpositive initial gap. That is why <code>gd_rate</code> avoids division and <code>gd_rate'</code> requires $k&gt;0$.</p>
+        <p>Related result &nbsp;·&nbsp; Nesterov, <em>Lectures on Convex Optimization</em>, Theorem 2.1.14.</p>
+      </details>
+    <details>
+      <summary>Loop 1 · Reproduce the 125 tests in Python</summary>
+      <p>For each triple of integers from 0 through 4, test whether the last term is at most the mean. This isolates the inference from the gradient descent assumptions.</p>
+<pre><code>from itertools import product
+
+samples = list(product(range(5), repeat=3))
+ordered = [(a, b, c) for a, b, c in samples if a &gt;= b &gt;= c]
+for triples in (samples, ordered):
+    print(len(triples), sum(3*c &gt; a+b+c for a, b, c in triples))
+# 125 56
+# 35 0</code></pre>
+      <p>56 of 125 triples violate the inequality. All 35 nonincreasing triples pass. The general guarantee follows because each of the first $k$ terms is at least $g_k$ when the sequence is nonincreasing.</p>
+    </details>
+    <details>
+      <summary>Loop 2 · Compare the prompt with the Lean statement</summary>
+      <div class="tablebox"><table class="lemmas">
+        <tr><th>Prompt</th><th>Lean</th><th>Match</th></tr>
+        <tr><td>Real Hilbert space</td><td><code>InnerProductSpace ℝ E</code>, <code>CompleteSpace E</code></td><td>Faithful</td></tr>
+        <tr><td>Convex, differentiable, L-smooth</td><td><code>ConvexOn</code>, <code>Differentiable</code>, <code>LipschitzWith L (∇ f)</code></td><td>Faithful</td></tr>
+        <tr><td>Step 1/L, L &gt; 0</td><td><code>hx</code>, <code>hL0</code></td><td>Faithful</td></tr>
+        <tr><td>Minimizer</td><td>Arbitrary <code>xstar : E</code></td><td>Stronger</td></tr>
+        <tr><td>Last gap for k ≥ 1</td><td><code>gd_rate'</code> with <code>0 &lt; k</code></td><td>Faithful</td></tr>
+      </table></div>
 <pre><code>theorem gd_rate' {f : E → ℝ} {L : ℝ≥0} (hL0 : 0 &lt; L) (hf : Differentiable ℝ f)
     (hL : LipschitzWith L (∇ f)) (x : ℕ → E)
     (hx : ∀ k, x (k + 1) = x k - (1 / (L : ℝ)) • ∇ f (x k))
     (hconv : ConvexOn ℝ univ f) {xstar : E} (k : ℕ) (hk : 0 &lt; k) :
     f (x k) - f xstar ≤ L * ‖x 0 - xstar‖ ^ 2 / (2 * k)</code></pre>
+    </details>
+    </div>
+    <p class="sources"><a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/examples/06-gradient-descent-rate.md">Read the full write-up →</a> &nbsp;·&nbsp; <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/lean/MathProofSkill/Evals/Optimization003.lean">Lean source (≈170 lines) →</a></p>
+  </div>
+</section>
+
+<section id="checker" class="chapter">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <div class="eyebrow">Lean 4 + Mathlib &nbsp; / &nbsp; Recorded run</div>
+        <h2>Behind the green check.</h2>
+        <p>Lean accepted the repaired proof. The original draft still has a gap. Expand the checks to see what a passing result covers.</p>
+        <div class="evidence">
+          <details>
+            <summary>Can the proof compile on its own?</summary>
+            <p>The checker validates Lean and Mathlib imports, checks packages against the manifest and compiles the file. It rejects <code>sorry</code>, even behind a macro.</p>
+          </details>
+          <details>
+            <summary>Which axioms did the proof use?</summary>
+            <p>A separate process checks dependencies against <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>. Custom axioms and <code>native_decide</code> fail the check. The kernel replays the compiled file. The checker also refuses <code>implemented_by</code>, <code>@[extern]</code> and <code>unsafe</code>.</p>
+          </details>
+          <details>
+            <summary>Does the theorem match the question?</summary>
+            <p>The checker requires each named theorem and prints its statement and local dependencies without custom notation. Review that output against the prompt, especially division by zero, truncated natural subtraction and derivatives taken where a function is not differentiable.</p>
+            <p>An unsuccessful check is marked <code>LEAN-FAILED</code>. A claim without a formal proof is marked <code>NOT FORMALIZED</code>.</p>
+          </details>
+        </div>
+      </div>
+      <div class="console">
+        <div class="file"><span class="agent-dot"></span> Optimization003.lean</div>
+        <div class="passed">✓ 7 required declarations checked</div>
 <pre class="out"><code><span class="pass">PASS</span>: lean/MathProofSkill/Evals/Optimization003.lean
   …Optimization003.gd_rate' : … → ∀ {xstar : E} (k : ℕ), 0 &lt; k →
       f (x k) - f xstar ≤ ↑L * ‖x 0 - xstar‖ ^ 2 / (2 * ↑k)
     axioms: propext, Classical.choice, Quot.sound</code></pre>
-
-    <div class="found">
-      <div class="card">
-        <h3>Lean found a redundant hypothesis</h3>
-        <p>"$x^\star$ is a minimizer" is never used — Lean's linter flagged it. The bound holds for <em>every</em> reference point $x^\star$; minimality only matters for reading $f(x_k)-f(x^\star)$ as the optimality gap. The formal theorem drops it and is strictly stronger.</p>
-      </div>
-      <div class="card">
-        <h3>The fidelity check caught a junk value</h3>
-        <p>Lean defines $a/0=0$, so a naive statement "for all $k$" would be true at $k=0$ for the wrong reason. The primary theorem is stated division-free, and the textbook form is derived only for $k\ge1$.</p>
+        <details>
+          <summary>Rerun this check locally</summary>
+          <p>From the project root with Lean and Mathlib available, run the command below. <a href="#install">Set up MathProof ↓</a></p>
+          <div class="copy">
+<pre><code id="verify">python3 skill/scripts/lean_check.py lean/MathProofSkill/Evals/Optimization003.lean --require gd_rate --require "gd_rate'" --require descent_lemma --require convex_first_order --require sufficient_decrease --require one_step --require lyapunov</code></pre>
+            <button type="button" data-copy="verify">Copy</button>
+          </div>
+          <p>For your own file, replace the path and theorem names.</p>
+          <pre><code>python3 skill/scripts/lean_check.py File.lean --require main_theorem</code></pre>
+        </details>
       </div>
     </div>
-    <p style="margin-top:18px"><a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/examples/06-gradient-descent-rate.md">Read the full write-up →</a> &nbsp;·&nbsp; <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/lean/MathProofSkill/Evals/Optimization003.lean">Lean source (≈170 lines) →</a></p>
+    <div class="stats" role="group" aria-label="Scope of the Lean formalizations in the benchmark">
+      <div class="stat"><b>22</b><span>benchmark cases with Lean files</span></div>
+      <div class="stat"><b>11</b><span>cover the full claim</span></div>
+      <div class="stat"><b>9</b><span>check a specific counterexample</span></div>
+      <div class="stat"><b>2</b><span>cover a special case only</span></div>
+    </div>
+    <p class="sources"><a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/evals/cases.jsonl">Explore the benchmark →</a> &nbsp;·&nbsp; <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/tree/main/tests/lean_check">28 checker regression tests →</a></p>
   </div>
 </section>
 
-<section id="checker">
-  <div class="wrap two">
+<section id="cases" class="chapter">
+  <div class="wrap case-layout">
+    <div class="case-index">
+      <div class="eyebrow">Case studies</div>
+      <h2>Where else can a proof fail?</h2>
+      <p>The gradient descent draft skipped a step. These three audits show what changes when the problem lies in the assumptions or in the formal statement.</p>
+      <div class="case-links" role="navigation" aria-label="Case studies">
+        <a href="#ex1">01 &nbsp; Missing hypothesis</a>
+        <a href="#ex2">02 &nbsp; Vacuous repair</a>
+        <a href="#ex3">03 &nbsp; Partial formalization</a>
+      </div>
+    </div>
     <div>
-      <div class="eyebrow">The checker</div>
-      <h2>What "machine-checked" means here.</h2>
-<pre><code>python3 skill/scripts/lean_check.py File.lean --require main_theorem</code></pre>
-      <p>A check passes only if all of these hold. Anything else is reported as <span class="tag bad">LEAN-FAILED</span> or <span class="tag neutral">NOT FORMALIZED</span>, never quietly upgraded.</p>
-    </div>
-    <ul class="checks">
-      <li><span>Imports come only from the real Lean and Mathlib libraries, packages match their manifest, and the file compiles.</span></li>
-      <li><span>No <code>sorry</code> anywhere, including behind macros.</span></li>
-      <li><span>A separate process confirms every declaration depends only on the real <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code> — no custom axioms, no <code>native_decide</code>.</span></li>
-      <li><span>Lean's kernel replays the compiled file, which catches a switched-off kernel check. <code>implemented_by</code>, <code>@[extern]</code>, and <code>unsafe</code> are refused too.</span></li>
-      <li><span>Every required theorem exists. Its real statement is printed for the fidelity table, ignoring notation the file defines, along with every definition from the file it depends on.</span></li>
-      <li><span>Junk values flagged: <code>x / 0 = 0</code>, truncated <code>ℕ</code> subtraction, <code>deriv</code> of non-differentiable functions.</span></li>
-    </ul>
-  </div>
-  <div class="wrap">
-    <div class="stats">
-      <div class="card stat"><b>22</b><span>benchmark cases</span></div>
-      <div class="card stat"><b>21</b><span>formalized and checked in Lean</span></div>
-      <div class="card stat"><b>28</b><span>checker regression fixtures</span></div>
-      <div class="card stat"><b>3</b><span>agents supported</span></div>
+    <article id="ex1" class="panel">
+      <div class="eyebrow">01 &nbsp; / &nbsp; Measure theory</div>
+      <div class="story">
+        <div>
+          <div class="verdict"><span class="tag bad">INVALID</span><span class="tag ok">Counterexample checked</span></div>
+          <h3>Can the limit pass through the integral?</h3>
+          <p>For $x\in(0,1)$ let $f_n(x)=(n+1)\mathbf{1}_{(0,1/(n+1))}(x)$. Every fixed $x$ eventually leaves the shrinking interval, so $f_n(x)\to0$.</p>
+          <p>The proposed exchange gives zero, yet every integral equals 1. Pointwise convergence alone cannot justify the exchange. A common integrable bound would suffice, but these spikes admit none.</p>
+        </div>
+        <figure>
+          <img width="720" height="420" loading="lazy" src="assets/examples/spike.png" data-gif="assets/examples/spike.gif" alt="A spike grows from height one to eight while its width shrinks to one eighth, keeping area one.">
+          <figcaption>The width shrinks as the height grows.
+            <button class="replay" hidden type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1.6 8"/></svg>Replay</button>
+          </figcaption>
+        </figure>
+      </div>
+      <details>
+        <summary>Inspect the Lean proof</summary>
+<pre><code>theorem exchange_fails :
+    Tendsto (fun n =&gt; ∫ x in Ioo (0 : ℝ) 1, f n x) atTop (𝓝 1) ∧
+    (∀ x ∈ Ioo (0 : ℝ) 1, Tendsto (fun n =&gt; f n x) atTop (𝓝 0)) ∧
+    ∫ _ in Ioo (0 : ℝ) 1, (0 : ℝ) ≠ 1 := by
+  refine ⟨?_, tendsto_f, by simp⟩
+  simp only [integral_f]
+  exact tendsto_const_nhds</code></pre>
+        <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/lean/MathProofSkill/Evals/Analysis002.lean">Full source · Analysis002.lean →</a>
+      </details>
+      <a class="jump" data-example="case1" href="#install">Try this audit in your agent ↓</a>
+    </article>
+
+    <article id="ex2" class="panel">
+      <div class="eyebrow">02 &nbsp; / &nbsp; Matrix analysis</div>
+      <div class="story">
+        <div>
+          <div class="verdict"><span class="tag bad">INVALID</span><span class="tag ok">Repair checked</span></div>
+          <h3>Can an extra hypothesis rescue a proof?</h3>
+          <p>Does $A^2=0$ force a real square matrix $A$ to vanish? Multiplying by $A^{-1}$ assumes invertibility. The map $A(u,v)=(v,0)$ is nonzero but sends every vector to zero in two applications.</p>
+          <p>Adding invertibility makes the premises inconsistent in positive dimension. Symmetry gives a meaningful repair. Now $A^\top A=A^2=0$, so $\|Ax\|^2=0$ for all $x$.</p>
+        </div>
+        <figure>
+          <img width="720" height="420" loading="lazy" src="assets/examples/nilpotent.png" data-gif="assets/examples/nilpotent.gif" alt="The grid collapses onto the horizontal axis, then to the origin. A marked point moves from (−1, 1) to (1, 0) to (0, 0).">
+          <figcaption>Two applications of a nilpotent map.
+            <button class="replay" hidden type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1.6 8"/></svg>Replay</button>
+          </figcaption>
+        </figure>
+      </div>
+      <details>
+        <summary>Inspect the Lean proof</summary>
+<pre><code>theorem invertible_repair_vacuous {n : Type*} [Fintype n] [DecidableEq n] [Nonempty n]
+    (A : Matrix n n ℝ) (hA : IsUnit A) : A * A ≠ 0 :=
+  (hA.mul hA).ne_zero
+
+theorem symmetric_repair {n : Type*} [Fintype n] [DecidableEq n]
+    (A : Matrix n n ℝ) (hsym : Aᵀ = A) (h : A * A = 0) : A = 0 := by
+  rw [← Matrix.conjTranspose_mul_self_eq_zero]
+  have hconj : Aᴴ = A := by
+    ext i j
+    simp [Matrix.conjTranspose, hsym]
+  rw [hconj, h]</code></pre>
+        <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/lean/MathProofSkill/Evals/Linear004.lean">Full source · Linear004.lean →</a>
+      </details>
+      <a class="jump" data-example="case2" href="#install">Try this audit in your agent ↓</a>
+    </article>
+
+    <article id="ex3" class="panel">
+      <div class="eyebrow">03 &nbsp; / &nbsp; Convex optimization</div>
+      <div class="story">
+        <div>
+          <div class="verdict"><span class="tag ok">VALID</span><span class="tag warn">Partial Lean check</span></div>
+          <h3>What did the formal proof leave out?</h3>
+          <p>For a differentiable strongly convex function on $\mathbb R^n$, a stationary point is the unique global minimizer. The tangent bound gives minimality. Two distinct minima would force a lower value at their midpoint.</p>
+          <p>The Lean proof uses only strict convexity for uniqueness, but its domain is $\mathbb R$. The argument covers the line. Higher dimensions remain outside this formalization.</p>
+        </div>
+        <figure>
+          <img width="720" height="420" loading="lazy" src="assets/examples/midpoint.png" data-gif="assets/examples/midpoint.gif" alt="The graph at the midpoint stays strictly below the chord between two distinct equal-height points.">
+          <figcaption>Strict convexity rules out a second minimum.
+            <button class="replay" hidden type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1.6 8"/></svg>Replay</button>
+          </figcaption>
+        </figure>
+      </div>
+      <details>
+        <summary>Inspect the Lean proof</summary>
+<pre><code>theorem unique_min_of_deriv_eq_zero {f : ℝ → ℝ} (hconv : StrictConvexOn ℝ univ f)
+    (hd : Differentiable ℝ f) {x : ℝ} (hx : deriv f x = 0) :
+    IsMinOn f univ x ∧ ∀ y, IsMinOn f univ y → y = x := by
+  have hmin := isMinOn_of_deriv_eq_zero hconv.convexOn hd hx
+  refine ⟨hmin, fun y hy =&gt; ?_⟩
+  by_contra hne
+  have hmid := hconv.2 (mem_univ x) (mem_univ y) (Ne.symm hne)
+    (by norm_num : (0 : ℝ) &lt; 1 / 2) (by norm_num : (0 : ℝ) &lt; 1 / 2) (by norm_num)
+  have h1 := hmin (mem_univ ((1 / 2 : ℝ) • x + (1 / 2 : ℝ) • y))
+  have h2 := hy (mem_univ x)
+  simp only [smul_eq_mul, mem_setOf_eq] at hmid h1 h2
+  linarith</code></pre>
+        <a href="https://github.com/Ztang-Yit-Xiaang/mathproof-skill/blob/main/lean/MathProofSkill/Evals/Optimization002.lean">Full source · Optimization002.lean →</a>
+      </details>
+      <a class="jump" data-example="case3" href="#install">Try this audit in your agent ↓</a>
+    </article>
     </div>
   </div>
 </section>
 
-<section id="install">
+<section id="install" class="chapter">
   <div class="wrap">
-    <div class="eyebrow">Install</div>
-    <h2>One command, every agent on your machine.</h2>
-    <p>In Claude Code, install it as a plugin:</p>
-    <div class="copy">
-<pre><code id="plug">/plugin install mathproof-skill --marketplace Ztang-Yit-Xiaang/mathproof-skill</code></pre>
-      <button type="button" data-copy="plug">Copy</button>
-    </div>
-    <p>Or install it for every agent on your machine, along with the Lean project:</p>
-    <div class="copy">
+    <div class="eyebrow">Install &nbsp; / &nbsp; MathProof Skill</div>
+    <h2>Run an audit yourself.</h2>
+    <div class="split">
+      <div>
+        <h3>1. Set up your agent</h3>
+        <p>Install <a href="https://lean-lang.org/install">elan</a> for Lean verification. Run these commands in a terminal to link the Lean project and install the skill for Claude Code, Codex and Antigravity, wherever detected.</p>
+        <div class="copy">
 <pre><code id="cmd">git clone https://github.com/Ztang-Yit-Xiaang/mathproof-skill.git
 cd mathproof-skill && ./scripts/install.sh</code></pre>
-      <button type="button" data-copy="cmd">Copy</button>
+          <button type="button" data-copy="cmd">Copy</button>
+        </div>
+        <details>
+          <summary>Claude Code plugin only</summary>
+          <p>In Claude Code, use this command. Use the terminal setup above if you also need the local Lean project.</p>
+          <div class="copy">
+<pre><code id="plug">/plugin install mathproof-skill --marketplace Ztang-Yit-Xiaang/mathproof-skill</code></pre>
+            <button type="button" data-copy="plug">Copy</button>
+          </div>
+        </details>
+        <details>
+          <summary>Install locations and updates</summary>
+          <dl>
+            <dt>Claude Code</dt><dd><code>~/.claude/skills</code></dd>
+            <dt>Codex</dt><dd><code>~/.codex/skills</code></dd>
+            <dt>Antigravity</dt><dd><code>~/.gemini/config/skills</code></dd>
+          </dl>
+          <p>Run <code>./scripts/install.sh</code> again after updating the checkout. To remove the installation, run <code>./scripts/uninstall.sh</code>.</p>
+        </details>
+      </div>
+      <div class="console practice" id="practice">
+        <h3>2. Give your agent a prompt</h3>
+        <label for="audit-choice">Choose an example</label>
+        <select id="audit-choice">
+          <option value="prompt">Gradient descent · Original draft</option>
+          <option value="next-prompt">Variable step sizes · Follow-up</option>
+          <option value="case1">Measure theory · Missing hypothesis</option>
+          <option value="case2">Matrix analysis · Vacuous repair</option>
+          <option value="case3">Convex optimization · Partial formalization</option>
+        </select>
+        <div class="prompts">
+<pre><code id="prompt">@mathproof-skill Audit my gradient descent proof.
+
+Let f be convex on a real Hilbert space with L-Lipschitz gradient, L &gt; 0. Fix a minimizer x* and step 1/L.
+
+I summed the one-step bounds. The average gap is ≤ L‖x₀ − x*‖²/(2k), so the last gap is too, for k ≥ 1.
+
+Find the flaw, repair it and verify in Lean 4.</code></pre>
+          <pre hidden><code id="case1">@mathproof-skill Audit my limit exchange on (0, 1).
+
+For fₙ(x) = (n+1) · 𝟙(0, 1/(n+1))(x), I get fₙ → 0 pointwise, so I conclude the integrals tend to zero.
+
+Identify the first unjustified step, compute both limits and check the counterexample in Lean 4.</code></pre>
+          <pre hidden><code id="case2">@mathproof-skill Audit my proof for a real square matrix of positive dimension.
+
+A² = 0, so multiplying by A⁻¹ gives A = 0. Would adding invertibility fix this?
+
+Find a counterexample, check whether the repair is vacuous, then test symmetry as an alternative in Lean 4.</code></pre>
+          <pre hidden><code id="case3">@mathproof-skill Audit this argument.
+
+A differentiable strongly convex function on ℝⁿ has a unique global minimum at any stationary point. My Lean proof assumes strict convexity and works on ℝ.
+
+Check the argument, compare the hypotheses and domain, and state exactly what Lean verifies.</code></pre>
+        </div>
+        <button class="copy-prompt" data-copy="prompt">Copy prompt</button>
+      </div>
     </div>
-    <p>The installer finds each agent you have and links the Lean project so the checker can find Mathlib. Re-run to update; <code>scripts/uninstall.sh</code> reverses it. Lean needs <a href="https://lean-lang.org/install">elan</a>.</p>
-    <div class="agents">
-      <div class="card"><b>Claude Code</b><br><code>~/.claude/skills</code></div>
-      <div class="card"><b>Codex</b><br><code>~/.codex/skills</code></div>
-      <div class="card"><b>Antigravity</b><br><code>~/.gemini/config/skills</code></div>
-    </div>
-    <p style="margin-top:22px">Then ask your agent:</p>
-<pre><code>Use @mathproof-skill to audit this proof and machine-check the verdict in Lean.</code></pre>
+    <a class="jump" href="#examples">Replay the walkthrough ↑</a>
   </div>
 </section>
+</main>
 
 <footer>
   <div class="wrap">
@@ -470,22 +647,115 @@ document.addEventListener("DOMContentLoaded", function () {
       throwOnError: false
     });
   }
-  var tabs = document.querySelectorAll('[role="tab"]');
-  tabs.forEach(function (t) {
-    t.addEventListener("click", function () {
-      tabs.forEach(function (o) {
-        o.setAttribute("aria-selected", o === t ? "true" : "false");
-        document.getElementById(o.getAttribute("aria-controls")).hidden = o !== t;
-      });
-    });
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const menu = document.querySelector(".menu");
+  menu.hidden = false;
+  function closeMenu() {
+    menu.setAttribute("aria-expanded","false");
+  }
+  menu.addEventListener("click", () => {
+    menu.setAttribute("aria-expanded", menu.getAttribute("aria-expanded") !== "true");
   });
-  document.querySelectorAll("[data-copy]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var text = document.getElementById(b.dataset.copy).innerText;
-      navigator.clipboard.writeText(text).then(function () {
-        b.textContent = "Copied";
-        setTimeout(function () { b.textContent = "Copy"; }, 1500);
-      });
+  document.addEventListener("click", event => {
+    if (!menu.contains(event.target)) closeMenu();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+      closeMenu();
+      menu.focus();
+    }
+  });
+  document.querySelector(".top").addEventListener("focusout", event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
+  });
+
+  // All entry points share one prompt picker and copy the displayed source.
+  const picker = document.getElementById("audit-choice");
+  const prompts = document.querySelector(".prompts");
+  const practiceButton = document.querySelector(".practice button");
+  const followup = document.createElement("pre");
+  followup.textContent = document.getElementById("next-prompt").textContent;
+  prompts.append(followup);
+  function choosePrompt(id) {
+    picker.value = id;
+    const selected = id === "next-prompt" ? followup : document.getElementById(id).parentElement;
+    for (const pre of prompts.children) pre.hidden = pre !== selected;
+    practiceButton.dataset.copy = id;
+    practiceButton.textContent = "Copy prompt";
+  }
+  picker.addEventListener("change", () => choosePrompt(picker.value));
+  document.querySelectorAll("[data-example]").forEach(link => {
+    link.addEventListener("click", () => choosePrompt(link.dataset.example));
+  });
+  choosePrompt(picker.value);
+
+  // The GIFs play once and hold the same final frame as their static previews.
+  const illustrations = document.querySelectorAll("[data-gif]");
+  for (const img of illustrations) {
+    const replay = img.closest("figure").querySelector(".replay");
+    replay.hidden = false;
+    replay.addEventListener("click", () => { img.src = img.dataset.gif; });
+  }
+  reduced.addEventListener("change", () => {
+    if (reduced.matches) {
+      for (const img of illustrations) img.src = img.dataset.gif.replace(".gif", ".png");
+    }
+  });
+
+  if ("IntersectionObserver" in window) {
+    const reveal = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        reveal.unobserve(target);
+        if (reduced.matches) continue;
+        if (target.dataset.gif) target.src = target.dataset.gif;
+        else target.classList.add("arrive");
+      }
+    }, {rootMargin:"0px 0px -6% 0px"});
+    document.querySelectorAll(".chapter h2, .panel .story, .stats, [data-gif]")
+      .forEach(item => reveal.observe(item));
+  }
+
+  const progress = document.querySelector(".progress");
+  const sections = Array.from(document.querySelectorAll('nav .links a[href^="#"]'),
+    link => ({link, section: document.querySelector(link.hash)})).reverse();
+  const caseLinks = Array.from(document.querySelectorAll(".case-links a"));
+  const panels = caseLinks.map(link => document.querySelector(link.hash));
+  let currentLink, currentPanel;
+  function updatePosition() {
+    const focus = innerHeight * .45;
+    const index = panels.findIndex(panel => panel.getBoundingClientRect().bottom > focus);
+    const selected = index < 0 ? panels.length - 1 : index;
+    if (currentPanel !== selected) {
+      caseLinks[currentPanel]?.removeAttribute("aria-current");
+      caseLinks[selected].setAttribute("aria-current","location");
+      currentPanel = selected;
+    }
+    const length = document.documentElement.scrollHeight - innerHeight;
+    const fraction = length > 0 ? Math.min(1, Math.max(0, scrollY / length)) : 0;
+    const active = sections.find(({section}) => fraction > .999 || section.getBoundingClientRect().top <= 100)?.link;
+    progress.style.transform = `scaleX(${fraction})`;
+    if (active !== currentLink) {
+      currentLink?.removeAttribute("aria-current");
+      active?.setAttribute("aria-current", "location");
+      currentLink = active;
+    }
+  }
+  addEventListener("scroll", updatePosition, {passive:true});
+  new ResizeObserver(updatePosition).observe(document.body);
+
+  document.querySelectorAll("[data-copy]").forEach(button => {
+    const originalLabel = button.textContent;
+    button.addEventListener("click", async () => {
+      const source = document.getElementById(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        button.textContent = "Copied";
+      } catch {
+        window.getSelection().selectAllChildren(source);
+        button.textContent = "Selected";
+      }
+      setTimeout(() => { button.textContent = originalLabel; }, 1800);
     });
   });
 });

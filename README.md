@@ -15,18 +15,17 @@ AI-generated proofs often fail in a dangerous way: the algebra looks polished, b
 The reasoning is informal, and an informal audit does **not guarantee correctness**. To check results, the skill uses **Lean 4 with Mathlib**: it formalizes the claim (or its negation), checks that the formal statement says what the informal one says, proves it, and runs a checker that rejects `sorry`, custom axioms, and kernel bypasses. Only a check that passes counts as machine-checked.
 
 <!-- BEGIN portfolio-project-animations -->
-## Recorded project interactions
+## Explore the proof demo
 
-These previews record interaction with original project figures, saved notebook outputs, source tests, or the actual project interface. They do not represent new experiments, model inference, or benchmark runs. Pointer-driven inspection, saved-result selection, and browser controls are captured below.
+Scroll through a MathProof Skill audit from the user’s prompt to the Lean check. See how the agent catches an unsupported inference about gradient descent, tests it on 125 triples and repairs the proof.
 
-### Explore the published MathProof site
+[![A gradient descent audit, three research loops, the verified bound, and examples to try in your agent](docs/portfolio-previews/mathproof-skill.gif)](https://ztang-yit-xiaang.github.io/mathproof-skill/)
 
-![Explore the published MathProof site - recorded project interaction](docs/portfolio-previews/mathproof-skill.gif)
+[Open the demo](https://ztang-yit-xiaang.github.io/mathproof-skill/) · [Explore the three loops](https://ztang-yit-xiaang.github.io/mathproof-skill/#loops) · [Test the bound](https://ztang-yit-xiaang.github.io/mathproof-skill/#showcase) · [Try another audit](https://ztang-yit-xiaang.github.io/mathproof-skill/#cases) · [Browse the Lean files](lean/MathProofSkill/Evals/)
 
-The published project website and its worked examples. Browsing examples does not execute an agent or Lean checker.
+Filter the triples, compare assumptions, then move the slider to see how the actual gap compares with Lean’s bound. Pick a case study to load its prompt in the setup section.
 
-[Original project material](https://github.com/Ztang-Yit-Xiaang/mathproof-skill)
-
+The page runs the numerical test locally and replays a recorded Lean check. The agent conversation is illustrative. Automated conjecture revision and generalization are planned.
 <!-- END portfolio-project-animations -->
 
 ## Why not just ask an LLM?
