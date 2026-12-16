@@ -92,6 +92,16 @@ def try_file(file: str | Path, project: str | Path | None = None, timeout: float
             report["errors"] = [m for m in messages if m["severity"] == "error"]
             report["warnings"] = [m for m in messages if m["severity"] == "warning"]
             report["goals"] = [{**g, "file": str(file)} for g in data["goals"]]
+            # A partial suggestion from apply? can insert sorry without a source
+            # marker for the goal collector. Preserve Lean's own warning and
+            # report why this otherwise clean run is incomplete.
+            if not report["goals"] and not report["errors"]:
+                for warning in report["warnings"]:
+                    if warning["kind"] == "hasSorry":
+                        report["errors"].append({
+                            **warning, "severity": "error", "kind": "mathproof.incompleteProof",
+                            "message": "Incomplete proof. Lean reported a placeholder without a source goal.",
+                        })
     except (OSError, ValueError, KeyError, TypeError) as error:
         report["environment_error"] = str(error)
     report["seconds"] = round(time.monotonic() - start, 3)

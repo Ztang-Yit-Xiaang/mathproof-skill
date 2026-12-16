@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from _paths import ROOT, SCRIPTS
 from mathproof_core import lean_try
@@ -36,6 +37,23 @@ LEAN_OUTPUT = "\n".join([
 
 
 class ParseTests(unittest.TestCase):
+    def test_synthetic_placeholder_blocks_an_otherwise_clean_report(self):
+        def driver(cmd, cwd, deadline):
+            warning = next(json.loads(line) for line in LEAN_OUTPUT.splitlines() if "hasSorry" in line)
+            Path(cmd[-1]).write_text(json.dumps({"messages": [warning], "goals": []}), encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(lean_try, "run_stage", side_effect=driver), \
+                patch.object(lean_try.shutil, "which", return_value="lake"):
+            path = Path(tmp) / "P.lean"
+            path.write_text("example (P : Prop) : P := by apply?\n", encoding="utf-8")
+            report = lean_try.try_file(path, tmp)
+        self.assertIsNone(report["environment_error"])
+        self.assertEqual(report["goals"], [])
+        self.assertEqual([(w["kind"], w["severity"]) for w in report["warnings"]], [("hasSorry", "warning")])
+        self.assertEqual([(e["kind"], e["severity"], e["line"]) for e in report["errors"]],
+                         [("mathproof.incompleteProof", "error", 3)])
+
     def test_errors_carry_file_line_column_and_message(self):
         messages = lean_try.parse_messages(LEAN_OUTPUT, "Proof.lean")
         errors = [m for m in messages if m["severity"] == "error"]

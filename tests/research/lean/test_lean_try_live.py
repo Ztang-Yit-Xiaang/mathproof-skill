@@ -54,6 +54,20 @@ class LeanTryTests(unittest.TestCase):
         self.assertIsInstance(report["seconds"], (int, float))
         self.assertEqual(report["backend"], "file")
 
+    def test_apply_suggestion_with_synthetic_sorry_is_incomplete(self):
+        code, report, _ = self.run_try("theorem t (p q : Prop) (hq : q) : p ∧ q := by\n  apply?\n")
+        self.assertEqual(code, 1, report)
+        self.assertTrue(any(w["kind"] == "hasSorry" for w in report["warnings"]))
+        self.assertEqual(report["errors"][0]["kind"], "mathproof.incompleteProof")
+        self.assertEqual(report["errors"][0]["line"], 1)
+        self.assertEqual(report["goals"], [])
+
+    def test_unrelated_warning_does_not_block_feedback(self):
+        code, report, _ = self.run_try("theorem t (unused : Nat) : True := trivial\n")
+        self.assertEqual(code, 0, report)
+        self.assertTrue(report["warnings"])
+        self.assertEqual(report["errors"], [])
+
     def test_error_has_file_line_and_message(self):
         code, report, path = self.run_try(ERROR)
         self.assertEqual(code, 1)

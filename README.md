@@ -462,6 +462,8 @@ python3 -m unittest discover -s tests/research   # INVESTIGATE records and exper
 
 The benchmark tests whether an agent localizes the right failure; it is not evidence that every future verdict is correct.
 
+[Run a paired local proof-loop trial](docs/loop-pilot.md) to compare self-review with a challenger under equal model and Lean budgets. The guide covers frozen inputs, ledger replay, kernel checks and offline scoring.
+
 ## Project status
 
 This is experimental. The latest release is `v0.2.2`, and `INVESTIGATE` mode is on `main` for the next one. The immediate goal is to expand the benchmark with independently reviewed valid proofs and subtle research-math failure cases.
