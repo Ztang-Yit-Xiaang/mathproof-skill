@@ -6,7 +6,7 @@ The [proof-floor runner](../scripts/proof_floor.py) compares two ways to choose 
 
 Use the validation split from [miniF2F-v2s at the pinned revision](https://github.com/roozbeh-mohit/miniF2F_v2/tree/905eca84f37cf38a49ec54f0f03e7bf99b510168). The [paper by Ospanov, Farnia and Yousefzadeh](https://arxiv.org/abs/2511.03108) describes the dataset. The upstream [license](https://github.com/roozbeh-mohit/miniF2F_v2/blob/905eca84f37cf38a49ec54f0f03e7bf99b510168/LICENSE) is Apache-2.0. The runner requires the exact JSONL digest before it selects any statement. The repository's tests use synthetic data.
 
-The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. It takes the lowest four. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
+The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
 
 | Rule | Both arms |
 |---|---|
@@ -14,21 +14,30 @@ The [sampler](../scripts/minif2f_sample.py) takes four validation names each fro
 | Trial | One draft, one review, one revision. Fresh worker contexts with seeds 58, 59 and 60. Alternate which arm goes first. |
 | Limits | 224 generated tokens per call, up to 120 seconds per call, 90 seconds per Lean feedback check, 225 seconds per worker, 480 seconds per trial and 12,000 seconds per campaign |
 | Proof language | One of eight tactics after introductions. Only the validated menu choice can reach Lean. |
-| Score | One point for a complete, replayable trial with a clean final attempt and a fresh local kernel check of the original declaration and ledger type. Timeouts and failed attempts earn zero. |
-| Decision | The loop must solve at least two more distinct targets than the baseline, a net gain of 2/12. Count each target once per arm. |
+| Eligibility | A replayable, in-budget trial can nominate a completed draft and a completed revision with clean Lean feedback. The full checker must accept both the original declaration and ledger type for each selected proof. |
+| Preservation | Keep the latest verified proof in each trial. Count a problem at most once per arm. Compare against final-only selection on the same trials. |
+| Decisions | One recovered Loop 1 target meets the preservation pilot threshold. The separate comparison between arms retains the original net margin of two targets. |
 
-The baseline asks the same local model to review its draft after seeing Lean feedback. Loop 1 asks a challenger to identify the failing obligation, then includes the resulting objections and failure information in the final request. A successful draft alone earns no point. A failed tactic cannot refute a theorem.
+The baseline asks the same local model to review its draft after seeing Lean feedback. Loop 1 asks a challenger to identify the failing obligation, then includes the resulting objections and failure information in the final request. A failed tactic cannot refute a theorem.
+
+## How preservation works
+
+Each worker submits a tactic choice. A clean draft remains eligible if the reviewer or revision worker fails within the trial limit. Replay checks the trial, including the first worker's receipt and generated proof artifact even after a later failure. Only choices from that trial can supply its proof. A clean feedback result alone earns no credit.
+
+The gate reconstructs each eligible source from its pinned statement and validated tactic. It checks each distinct source once, up to two sources per trial. A passing revision wins. If it fails, is missing or has no clean feedback, the passing draft survives. A failed draft cannot displace a passing revision. If neither passes, no proof is selected. A missing check, a wrong declaration or an unavailable checker cannot earn a pass. Checker infrastructure failure interrupts scoring, keeping the existing artifacts available for a new verification run.
+
+The two selectors share the same model responses, feedback and proof checks. The final-only control ignores the draft. Report the number and time of extra draft checks compared with checking revisions alone. Reusing a byte-identical result saves physical checking time and confers no credit on a trial that did not submit that proof.
 
 ## Run locally
 
-Use a separate built copy of the repository's pinned Lean project. Start from the repository root with Python 3.12 and local Ollama available. Keep the downloaded corpus, outputs and ledgers outside Git. The script refuses a different local model digest. Inspect the upstream formal statements before allowing Lean to elaborate them.
+Use a separate built copy of the repository's pinned Lean project. Start from the repository root with Python 3.12 and local Ollama available. Keep the downloaded corpus, outputs and ledgers outside Git. The commands below use block 1 for the follow-up. Keep the same block for every command. The script refuses a different local model digest. Inspect the upstream formal statements before allowing Lean to elaborate them.
 
 ```sh
 OUT="$(mktemp -d)"
 PROJECT=/absolute/path/to/built/lean
 curl -fsSL 'https://raw.githubusercontent.com/roozbeh-mohit/miniF2F_v2/905eca84f37cf38a49ec54f0f03e7bf99b510168/datasets/miniF2F_v2s.jsonl' -o "$OUT/v2s.jsonl"
 python3 -I -B scripts/pilot_model.py --tags
-python3 -I -B scripts/proof_floor.py freeze --data "$OUT/v2s.jsonl" \
+python3 -I -B scripts/proof_floor.py freeze --block 1 --data "$OUT/v2s.jsonl" \
   --project "$PROJECT" --plan "$OUT/plan.json"
 ```
 
@@ -36,28 +45,28 @@ Retain the printed plan digest separately. Inspect the plan, declare the margin 
 
 ```sh
 PIN=replace_with_retained_plan_digest
-python3 -I -B scripts/proof_floor.py run --data "$OUT/v2s.jsonl" \
+python3 -I -B scripts/proof_floor.py run --block 1 --data "$OUT/v2s.jsonl" \
   --project "$PROJECT" --plan "$OUT/plan.json" --pin "$PIN" --run "$OUT/trial"
 ```
 
-Keep the completion digest separately as well. The replay recomputes the sample and plan, reconstructs role prompts and generation settings, verifies transcript receipts and proof feedback, checks the summaries against the ledgers and rebuilds eligible source files. The worker records a digest of each model request. This binds the requested seed to the transcript but cannot attest what the model server actually did. Replay uses no model. The gate action repeats replay and checks each distinct clean final proof. A failed proof is recorded in the results. If the checker cannot run, no complete score is issued.
+Keep the completion digest separately as well. The replay recomputes the sample and plan, reconstructs role prompts and generation settings, verifies transcript receipts and proof feedback, checks the summaries against the ledgers and rebuilds eligible source files. The worker records a digest of each model request. This binds the requested seed to the transcript but cannot attest what the model server actually did. Replay uses no model. The gate action repeats replay and checks eligible drafts and revisions. A failed proof is recorded in the results. If the checker cannot run, no complete score is issued.
 
 ```sh
 RECEIPT=replace_with_retained_completion_digest
-python3 -I -B scripts/proof_floor.py replay --data "$OUT/v2s.jsonl" \
+python3 -I -B scripts/proof_floor.py replay --block 1 --data "$OUT/v2s.jsonl" \
   --project "$PROJECT" --plan "$OUT/plan.json" --pin "$PIN" --run "$OUT/trial" \
   --receipt "$RECEIPT"
-python3 -I -B scripts/proof_floor.py gate --data "$OUT/v2s.jsonl" \
+python3 -I -B scripts/proof_floor.py gate --block 1 --data "$OUT/v2s.jsonl" \
   --project "$PROJECT" --plan "$OUT/plan.json" --pin "$PIN" --run "$OUT/trial" \
   --receipt "$RECEIPT" --out "$OUT/checks"
 ```
 
-Inspect `checks/results.json`, the generated sources and individual reports. Recheck with a fresh output path. Keep the original runtime when replaying old measurements. A runtime change invalidates its plan hash.
+Inspect `checks/results.json` and the individual reports. The `selections` list identifies the target, arm, chosen stage and source digest. Its `file` field points to a copy of the checked bytes under `checks/selected/` when a proof exists. The `comparison` and `final_only` fields score the two selection policies. The `recovered` counts measure their difference per arm. The `retention_met` flag concerns recoveries in Loop 1. Each policy's `margin_met` flag compares the two arms. Recheck with a fresh output path. Keep the original runtime when replaying old measurements. A runtime change invalidates its plan hash.
 
 A campaign stops before a shortened final trial. Replay requires the full trial allowance. Each formal row retains the monotonic duration and the span between the first and last ledger timestamps. If either exceeds 480 seconds or the ledger clock moves backwards, the row stays in the denominator and earns zero. Report these rows separately, since a suspended machine can affect one arm more than the other. Both arms treat Lean infrastructure diagnostics, including heartbeat exhaustion, as an unsuccessful worker run. A stored gate result must match the exact target for every attempt that cites it.
 
 ## Interpretation
 
-The ledger uses an equivalent universal proposition. Trial feedback uses smaller imports. The final source retains the original theorem statement and opened namespaces, restores full imports and omits the unbounded heartbeat override. A second declaration instantiates the external theorem at the ledger type. The local checker must accept both names on the pinned project. Its default timeout applies separately per distinct source. This is local evidence. The operator, installed packages and model server are trusted.
+The ledger uses an equivalent universal proposition. Trial feedback uses smaller imports. Each checker input retains the original theorem statement and opened namespaces, restores full imports and omits the unbounded heartbeat override. A second declaration instantiates the external theorem at the ledger type. The local checker must accept both names on the pinned project. Its default timeout applies separately per distinct source. This is local evidence. The operator, installed packages and model server are trusted.
 
 Report total calls, tokens, missing usage, wall time and checking time per arm. Divide total arm cost by the number of distinct targets proved, leaving the ratio undefined on zero successes. If both arms used the same proof, report its checking cost once for wall time and once per arm for comparison. Keep fidelity judgments separate. A proof about the wrong statement still counts in a formal benchmark and does not solve the informal problem. Public problems can occur in training data. This small validation sample and a bounded tactic menu support a local comparison only.

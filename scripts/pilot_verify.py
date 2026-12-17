@@ -74,6 +74,14 @@ def receipt_data(trial, raw, events, seen):
                             "formal proof feedback mismatch")
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
+    if not trial.case["proof_steps"]:
+        # A prefix ending at the draft is not evidence that the trial ended.
+        stops = [e for e in events if e["kind"] == "budget_stop"]
+        require(len(stops) == 1 and stops[0] == events[-1] and stops[0]["claim"] == claim
+                and raw["status"].get("outcome") == "stopped"
+                and stops[0]["data"]["reason"] == raw["status"].get("reason")
+                and stops[0]["data"]["budget"]["attempts_used"] == len(steps),
+                "missing or inconsistent trial stop")
 
 
 def verify_row(folder, case, target, arm, seed, config, row, seen):
@@ -108,12 +116,14 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     patches = len(obligations.open_patches(ledger, events, claim))
     expected = pilot.summarize(trial, status, True, patches, row["seconds"])
     require(pilot.encode(expected) == pilot.encode(row), "row mismatch")
-    if row["ok"]:
-        for stage in (0, 2):
-            output = trial.outputs[stage]
-            decl, source = source_for(record, output["answer"], len(case["proof_steps"]))
-            require(source == ledger.get_artifact(output["source"]), "different proof source")
-        if row["candidate"]:
+    # Even if a later worker stopped, a nominated draft must match its
+    # original artifact. Never recover it from an unverified row alone.
+    stages = (0, 2) if row["ok"] else (0,) if row.get("draft") is not None else ()
+    for stage in stages:
+        output = trial.outputs[stage]
+        decl, source = source_for(record, output["answer"], len(case["proof_steps"]))
+        require(source == ledger.get_artifact(output["source"]), "different proof source")
+        if stage == 2 and row["candidate"]:
             return decl, source
     return None
 
