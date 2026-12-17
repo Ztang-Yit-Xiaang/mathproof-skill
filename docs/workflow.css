@@ -226,7 +226,7 @@ nav.top .links a::after{content:"";position:absolute;left:0;right:0;bottom:-6px;
 nav.top .links a:hover::after,nav.top .links a[aria-current]::after{transform:scaleX(1)}
 nav.top .links a[aria-current]{color:var(--ink)}
 /* hero: drifting light, underline, button sweep */
-.hero{isolation:isolate}
+.hero{position:relative;isolation:isolate}
 .aurora{position:absolute;inset:-20% -10% auto;height:140%;z-index:-1;pointer-events:none;opacity:.55;filter:blur(40px);
   background:radial-gradient(30% 35% at 20% 30%,color-mix(in srgb,var(--l2-hot) 22%,transparent),transparent 70%),
              radial-gradient(28% 32% at 80% 25%,color-mix(in srgb,var(--l3-hot) 18%,transparent),transparent 70%),
