@@ -1,0 +1,116 @@
+/* The proof, related cases and setup continue the walkthrough's two columns. */
+.chapter{padding-block:clamp(58px,7vw,110px);border-top:1px solid var(--line)}
+.chapter .wrap,footer .wrap{max-width:1350px;padding-inline:clamp(30px,5vw,68px)}
+.split,.case-layout{display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,6vw,88px);align-items:center}
+.split>*,.case-layout>*{min-width:0}
+.eyebrow{font:500 .75rem/1.5 var(--mono);color:var(--ice);letter-spacing:.13em;text-transform:uppercase;margin-bottom:20px}
+.chapter h2{font-size:clamp(2.6rem,4.5vw,4rem);letter-spacing:-.04em;line-height:1.06;text-wrap:balance}
+.chapter h3{font-size:clamp(1.55rem,2.45vw,2.25rem);line-height:1.12;letter-spacing:-.025em;text-wrap:balance}
+.chapter p{color:var(--ink-2);font-size:clamp(1rem,1.34vw,1.14rem);margin-block:1em}
+.chapter strong{color:var(--ink)}
+.jump,.sources a,footer a{text-decoration:none}
+.jump{display:inline-flex;align-items:center;min-height:44px;font-weight:500}
+.jump:hover,.sources a:hover,footer a:hover{text-decoration:underline}
+.chapter .sources{font-size:.91rem;margin:24px 0 0}
+figure{margin:0}
+figcaption{font-size:.88rem;color:var(--ink-2)}
+#showcase{background:radial-gradient(ellipse 45% 48% at 74% 30%,#0e2148,transparent)}
+.bound{color:#b3dbff;font-size:clamp(1.15rem,1.9vw,1.65rem);margin-block:28px}
+.bound .katex-display>.katex{text-align:left}
+.experiment{text-align:center}
+.experiment canvas{display:block;width:100%;max-width:500px;margin:-5% auto -6%;pointer-events:none}
+.readings{display:flex;justify-content:space-between;text-align:left;margin:24px auto 0;font-size:.86rem;color:var(--ink-2)}
+.readings output{display:block;color:var(--ink);font:500 clamp(1.2rem,2vw,1.65rem) var(--mono);margin-top:4px}
+#gap-value{color:#ffcf86}
+#bound-value{color:var(--ice)}
+#iteration{width:100%;height:38px;accent-color:var(--ice);cursor:ew-resize;margin:7px 0 0}
+.evidence{margin-top:clamp(32px,4.4vw,64px);border-bottom:1px solid var(--line)}
+details{border-top:1px solid var(--line)}
+details[open]{padding-bottom:18px}
+summary{color:#d6e2f8;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:17px 0;line-height:1.45}
+summary:hover,details[open] summary{color:var(--ice)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--ice);font:400 1.3rem var(--mono)}
+details[open] summary::after{content:"−"}
+.chapter details p{font-size:.97rem;max-width:78ch}
+.tablebox{overflow-x:auto}
+.lemmas{width:100%;border-collapse:collapse;text-align:left}
+.lemmas th,.lemmas td{border-bottom:1px solid var(--line);padding:12px 12px 12px 0}
+.lemmas th{color:var(--ink-3);font-size:.84rem}
+.lemmas td{min-width:9em}
+.lemmas code{white-space:nowrap}
+
+#checker .eyebrow,.passed,.pass,.tag.ok{color:var(--ok)}
+#checker .evidence{margin-top:26px}
+.console{border-radius:18px;background:linear-gradient(145deg,#101e36,#081021);border:1px solid #314563;padding:clamp(20px,2.4vw,34px);box-shadow:0 25px 86px #0004}
+.console .file{display:flex;align-items:center;gap:12px;font:500 .9rem var(--mono)}
+.console .agent-dot{background:var(--ok);box-shadow:0 0 14px #81efc2aa}
+.console .file .agent-dot{margin-left:0}
+.console .passed{margin-top:24px;font:500 1rem var(--mono)}
+.console pre,.copy pre{white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere}
+pre code{font-size:inherit}
+.console .out,.prompts pre{border:0;background:none;padding:0;color:#c7d5eb;margin:22px 0;font-size:.87rem;line-height:1.7}
+.console details:last-child summary{padding-bottom:0}
+.stats{margin-top:clamp(40px,5vw,78px);border-top:1px solid var(--line);padding-top:34px;display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.stat b{display:block;font:600 clamp(2.4rem,4.4vw,4rem)/1.15 var(--serif);color:var(--ok)}
+.stat span{font-size:.92rem;color:var(--ink-2)}
+
+/* Each example has a stable anchor, including when its Lean source is open. */
+.case-layout{grid-template-columns:36% 1fr;align-items:start}
+.case-links{display:grid;margin-top:32px}
+.case-links a{padding:12px 16px;text-decoration:none;border-left:2px solid var(--line);color:var(--ink-3)}
+.case-links a:hover,.case-links a[aria-current]{color:var(--ice);border-color:currentColor}
+.panel{scroll-margin-top:40px}
+.panel+.panel{margin-top:60px;border-top:1px solid var(--line);padding-top:60px}
+.panel .eyebrow{margin-bottom:13px}
+.verdict{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:18px}
+.tag{font:500 .82rem var(--mono)}
+.tag.bad{color:var(--bad)}
+.tag.warn{color:var(--warn)}
+.panel figure{margin:28px auto 16px;max-width:540px}
+.panel img{display:block;width:100%;height:auto;filter:invert(1) hue-rotate(180deg);mix-blend-mode:screen;border-radius:14px}
+.panel figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.replay{color:var(--accent);gap:6px;font:500 .85rem var(--sans);min-height:44px;background:none;border:0;cursor:pointer}
+.replay:hover{color:white}
+.replay svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.replay[hidden]{display:none}
+
+#install{background:radial-gradient(ellipse 56% 80% at 75% 52%,#101e42,transparent)}
+#install .split{align-items:start;margin-block:42px 30px}
+#install h3{font-size:clamp(1.45rem,2vw,1.85rem)}
+#install dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px}
+#install dd{margin:0}
+.copy{position:relative;margin-bottom:24px}
+.copy pre{padding-top:53px;color:#c9dbfa}
+.copy button{position:absolute;top:8px;right:8px;font:500 .8rem var(--sans);padding:6px 12px;border-radius:8px;border:1px solid #385478;background:#142944;color:var(--ice);cursor:pointer}
+.copy button:hover{background:#21446e}
+.practice label{display:block;margin:20px 0 6px;color:var(--ink-2);font-size:.86rem}
+.practice select{font:500 .95rem var(--sans);background:#0a1426;border:1px solid #385478;color:var(--ice);border-radius:10px;padding:12px;width:100%;cursor:pointer}
+.practice .copy-prompt{margin:0;background:var(--ink);color:var(--night)}
+.practice .copy-prompt:hover{background:var(--ice)}
+.menu{display:none}
+@media(min-width:901px) and (min-height:650px){
+  .case-index{position:sticky;top:calc(var(--nav) + 7vh)}
+}
+@media(max-width:900px){
+  .menu:not([hidden]){display:block;margin-left:auto;background:none;border:1px solid #ffffff36;border-radius:10px;color:var(--ink);padding:10px 15px;font:500 .9rem var(--sans);cursor:pointer}
+  .menu[aria-expanded="false"]:not([hidden])+.links{display:none}
+  .menu[aria-expanded="true"]+.links{display:grid;position:absolute;top:100%;left:0;right:0;gap:0;padding:8px 5vw 18px;background:var(--night);border-bottom:1px solid var(--line);box-shadow:0 22px 34px #0008;max-height:calc(100svh - var(--nav));overflow:auto}
+  nav.top .menu+.links a.opt{display:flex}
+  nav.top .menu+.links .repo{border:none;background:none;padding:0}
+  nav.top .menu+.links .repo span{display:inline}
+  .chapter .wrap,footer .wrap{padding-inline:clamp(18px,5vw,44px);max-width:730px}
+  .split,.case-layout{grid-template-columns:minmax(0,1fr);gap:34px}
+  .chapter h2{font-size:clamp(2rem,7.6vw,3rem)}
+  .chapter p{font-size:.96rem}
+  .experiment canvas{width:min(100%,430px)}
+  .case-links{margin-top:18px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .eyebrow{font-size:.69rem;margin-bottom:14px}
+  .chapter .sources,.stat span,figcaption{font-size:.82rem}
+  .chapter pre,.console .file{font-size:.78rem}
+  .chapter .split{gap:24px}
+  .panel+.panel{margin-top:38px;padding-top:38px}
+  .readings{font-size:.8rem}
+  .bound{font-size:clamp(.97rem,4.5vw,1.28rem)}
+}
