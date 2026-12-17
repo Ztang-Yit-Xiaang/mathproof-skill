@@ -21,12 +21,36 @@ def require(value, problem):
         raise ValueError(problem)
 
 
-def source_for(record, answer, count):
+def source_for(record, answer, count, prefix=None):
     from mathproof_core import statement
     pilot.validate(answer, pilot.schema(count, False))
     polarity = answer["polarity"] if count else "claim"
     return (statement.target(record, polarity),
-            statement.solution_prefix(record, polarity) + pilot.proof(answer).encode())
+            statement.solution_prefix(record, polarity) + pilot.proof(answer, prefix).encode())
+
+
+def verify_partial(trial, interval, output):
+    """Recompute the draft decision from the saved Lean report, including error kinds."""
+    from mathproof_core import statement
+
+    feedback = output["feedback"]
+    ledger = trial.ledger
+    routes = [e["data"] for e in interval if e["kind"] == "failed_route"]
+    if feedback["outcome"] == "clean":
+        require(not routes and feedback.get("partial") is False, "invalid clean draft")
+        return
+    require(feedback["outcome"] == "failed" and len(routes) == 1, "missing draft failure")
+    route = routes[0]
+    report = json.loads(ledger.get_artifact(route["report_hash"]))
+    record = statement.load(ledger, trial.claim)
+    header = statement.solution_prefix(record, "claim").decode()
+    expected = pilot.feedback_source(header, output["answer"])
+    require(report["source_hash"] == route["artifact"] == pilot.digest(expected.encode()),
+            "wrong failed draft")
+    result = dict(outcome="failed", report=report)
+    require(feedback.get("partial") is pilot.unfinished(result)
+            and feedback == dict(pilot.feedback(result), partial=feedback["partial"]),
+            "incorrect partial feedback")
 
 
 def receipt_data(trial, raw, events, seen):
@@ -72,6 +96,8 @@ def receipt_data(trial, raw, events, seen):
                     require(len(proofs) == 1 and proofs[0]["author_context"] == ctx
                             and all(proofs[0].get(k) == result[k] for k in ("source", "answer", "feedback")),
                             "formal proof feedback mismatch")
+                    if stage == 0 and trial.arm in pilot.REVISION_ARMS:
+                        verify_partial(trial, interval, result)
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
     if not trial.case["proof_steps"]:
@@ -118,10 +144,12 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     require(pilot.encode(expected) == pilot.encode(row), "row mismatch")
     # Even if a later worker stopped, a nominated draft must match its
     # original artifact. Never recover it from an unverified row alone.
-    stages = (0, 2) if row["ok"] else (0,) if row.get("draft") is not None else ()
+    has_draft = row.get("draft") is not None or row.get("partial") is not None
+    stages = (0, 2) if row["ok"] else (0,) if has_draft else ()
     for stage in stages:
         output = trial.outputs[stage]
-        decl, source = source_for(record, output["answer"], len(case["proof_steps"]))
+        prefix = row.get("prefix") if stage == 2 else None
+        decl, source = source_for(record, output["answer"], len(case["proof_steps"]), prefix)
         require(source == ledger.get_artifact(output["source"]), "different proof source")
         if stage == 2 and row["candidate"]:
             return decl, source

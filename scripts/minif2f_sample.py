@@ -67,7 +67,10 @@ def sample(raw, block=0):
     for r in draw(map(json.loads, raw.splitlines()), block):
         if r["header"] != HEADER:
             raise ValueError("unexpected header")
-        name, theorem = r["name"], r["formal_statement"]
+        # Some pinned statements include a placeholder in the proof slot.
+        # Strip only that exact terminal line. The header and type are unchanged.
+        name = r["name"]
+        theorem = r["formal_statement"].removesuffix("\n  sorry")
         result.append(dict(name=name, stratum=group(name), theorem=theorem,
                            prop=proposition(name, theorem), informal=r["informal statement"]))
     return result
