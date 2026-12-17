@@ -173,7 +173,7 @@ def paired(arms):
 
 def score(attempts, checks):
     """Compare arms under the historical, revision-only policy."""
-    return preservation([dict(row, draft=None) for row in attempts], checks)["final_only"]
+    return preservation([{"draft": None, **row} for row in attempts], checks)["final_only"]
 
 
 def preservation(attempts, checks):

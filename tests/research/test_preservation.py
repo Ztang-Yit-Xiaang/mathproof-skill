@@ -109,6 +109,7 @@ class ReplayTests(Scratch):
         self.assertEqual(attempts[1]["candidate"], b)
         result = floor.preservation(attempts, {a: report(True), b: report(False)})
         self.assertEqual([s["source"] for s in result["selections"]], [a,a])
+        self.assertEqual(floor.score(attempts, {a:report(True), b:report(False)}), result["final_only"])
         floor.save_selected(self.root, result["selections"], proofs)
         for item in result["selections"]:
             self.assertEqual((self.root/item["file"]).read_bytes(), proofs[a][1])

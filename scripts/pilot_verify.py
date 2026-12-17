@@ -74,6 +74,14 @@ def receipt_data(trial, raw, events, seen):
                             "formal proof feedback mismatch")
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
+    if not trial.case["proof_steps"]:
+        # A prefix ending at the draft is not evidence that the trial ended.
+        stops = [e for e in events if e["kind"] == "budget_stop"]
+        require(len(stops) == 1 and stops[0] == events[-1] and stops[0]["claim"] == claim
+                and raw["status"].get("outcome") == "stopped"
+                and stops[0]["data"]["reason"] == raw["status"].get("reason")
+                and stops[0]["data"]["budget"]["attempts_used"] == len(steps),
+                "missing or inconsistent trial stop")
 
 
 def verify_row(folder, case, target, arm, seed, config, row, seen):

@@ -137,6 +137,33 @@ class FormalPilotTests(unittest.TestCase):
                       self.assertRaisesRegex(ValueError, "different proof source")):
                     pilot_verify.verify_row(*args, config, row, set())
 
+    def test_stopped_trial_needs_a_terminal_record_and_survives_missing_usage(self):
+        with self.workers(failed_stage=1, bad_tactic="omega") as (tmp, config, _, _):
+            folder = Path(tmp) / "loop"
+            pilot.trajectory(folder, CASE, TARGET, "loop", 17, config, pilot.WALL)
+            ledger = Ledger(folder / "ledger")
+            raw = json.loads((folder / "raw.json").read_bytes())
+            events = ledger.read()
+            stop = events[-1]
+            data = stop["data"]
+            bad_count = dict(data, budget=dict(data["budget"], attempts_used=1))
+            for invalid in (events[:-1], events + [stop], events + [events[0]],
+                            events[:-1] + [dict(stop, claim="other")],
+                            events[:-1] + [dict(stop, data=dict(data, reason="unrelated"))],
+                            events[:-1] + [dict(stop, data=bad_count)]):
+                trial = pilot.Trial(CASE, TARGET, "loop", 17, ledger, config)
+                with self.assertRaisesRegex(ValueError, "trial stop"):
+                    pilot_verify.receipt_data(trial, raw, invalid, set())
+            trial = pilot.Trial(CASE, TARGET, "loop", 17, ledger, config)
+            pilot_verify.receipt_data(trial, raw, events, set())
+            trial.outputs[0].update(prompt_tokens=5, output_tokens=7)
+            for invalid in ("unavailable", -1, True):
+                trial.outputs[-1].update(prompt_tokens=invalid, output_tokens=invalid)
+                row = pilot.summarize(trial, raw["status"], True, 0, 1)
+                self.assertEqual(row["draft"], DRAFT)
+                self.assertTrue(row["partial_tokens"])
+                self.assertEqual((row["prompt_tokens"], row["output_tokens"]), (5, 7))
+
     def test_clean_draft_is_ineligible_after_a_clock_gap(self):
         with self.workers(bad_tactic="omega") as (tmp, config, _, _):
             folder = Path(tmp) / "loop"

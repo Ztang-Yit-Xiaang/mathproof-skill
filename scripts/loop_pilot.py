@@ -340,15 +340,19 @@ def summarize(trial, status, replayed, patches, seconds):
           and all(s["outcome"] == "completed" for s in receipts)
           and all(o["ok"] for o in outputs))
 
+    def token_count(output, field):
+        count = output.get(field)
+        return count if type(count) is int and count >= 0 else None
+
     def total(field):
-        known = [o[field] for o in outputs if o.get(field) is not None]
+        known = [n for o in outputs if (n := token_count(o, field)) is not None]
         return sum(known) if known else None
 
     row = dict(id=trial.case["id"], arm=trial.arm, seed=trial.seed, ok=ok,
                 seconds=round(seconds, 3), calls=len(receipts), replayed=replayed,
                 prompt_tokens=total("prompt_tokens"), output_tokens=total("output_tokens"),
                 partial_tokens=len(outputs) != len(receipts) or any(
-                    o.get(key) is None for o in outputs for key in ("prompt_tokens", "output_tokens")),
+                    token_count(o, key) is None for o in outputs for key in ("prompt_tokens", "output_tokens")),
                 headline=status["headline"], open_patches=patches,
                 error=None if ok else last.get("error") or status["reason"],
                 answer=last["answer"] if ok else None, source=last.get("source") if ok else None,
