@@ -100,6 +100,8 @@ def run(args):
         rows.append(row)
         write_new(out/key/"row.json", row)
         print(f"{len(rows)}/{len(jobs)} {key} {row['seconds']}s ok={row['ok']}", flush=True)
+        if not row["ok"] and row["error"] == "worker cannot find the frozen statement":
+            raise ValueError("incomplete campaign, worker ledger unavailable")
         if not row["ok"] and any(k in str(row["error"]) for k in ("digest", "model changed", "HTTP request failed")):
             raise ValueError("incomplete campaign, local model unavailable or changed")
     elapsed = time.monotonic()-start

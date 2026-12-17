@@ -205,6 +205,7 @@ def formal_imports(header):
                           ("Nat.digits", "Data.Nat.Digits.Defs"),
                           ("Nat.Prime", "Data.Nat.Prime.Defs"),
                           ("ZMod", "Data.ZMod.Basic"),
+                          ("[ZMOD", "Data.Int.ModEq"),
                           ("ℂ", "Data.Complex.Basic")):
         if token in header:
             modules.append(module)
@@ -232,7 +233,10 @@ def record_answer(ledger, claim, actor, answer, stage, arm, project, deadline, p
             ledger.append("note", claim, {"review": answer}, actor)
         return {}
     polarity = answer.get("polarity", "claim")
-    header = statement.solution_prefix(statement.load(ledger, claim), polarity).decode()
+    frozen = statement.load(ledger, claim)
+    if frozen is None:
+        raise ValueError("worker cannot find the frozen statement")
+    header = statement.solution_prefix(frozen, polarity).decode()
     # Faster imports for trial feedback. Save the exact frozen header separately for the gate.
     if prefix is not None and (arm != "continue" or stage != 2):
         raise ValueError("unexpected continuation")
@@ -333,7 +337,8 @@ class Trial:
         stage = len(self.outputs)
         req = {"scripts": self.config["scripts"], "project": self.config["project"],
                "deadline": min(self.deadline, time.monotonic() + WORKER_SECONDS),
-               "ledger": str(self.ledger.directory), "stage": stage, "claim": self.claim, "arm": self.arm,
+               "ledger": str(Path(self.ledger.directory).resolve()),
+               "stage": stage, "claim": self.claim, "arm": self.arm,
                "role": "challenger" if self.arm in CHALLENGED and stage == 1 else "prover",
                "prefix": partial_route(self.outputs) if self.arm == "continue" and stage == 2 else None,
                "model": self.model_request(text, model, stage)}

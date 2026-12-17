@@ -12,6 +12,7 @@ sys.path.insert(0, str(_paths.ROOT / "scripts"))
 import proof_floor as floor
 import pilot_verify
 import test_formal_pilot as fixture
+import test_proof_floor
 from mathproof_core import lean_try
 from mathproof_core.ledger import Ledger
 
@@ -21,6 +22,22 @@ REPORT = dict(errors=[GOAL], warnings=[], goals=[], environment_error=None)
 
 
 class ContinuationTests(unittest.TestCase):
+    def test_worker_finds_ledger_from_an_isolated_working_directory(self):
+        import os
+        from mathproof_core import statement
+
+        with fixture.FormalPilotTests().workers() as (tmp, config, _, _):
+            ledger = Ledger.init(Path(os.path.relpath(tmp)) / "relative")
+            trial = pilot.Trial(fixture.CASE, fixture.TARGET, "continue", 58, ledger, config)
+            actor = dict(context_id="setup", role="cli", kind="self-declared")
+            ledger.append("claim_created", trial.claim, dict(kind="lemma", text="toy"), actor)
+            statement.record_statement(ledger, trial.claim, "pilot_target", fixture.TARGET, actor=actor)
+            _, data = trial.command("test", config["model"], [])
+            req = json.loads(data)
+            self.assertNotIn(tmp, req["model"]["prompt"])
+            worker_ledger = Ledger(Path(tmp) / "isolated" / req["ledger"])
+            self.assertEqual(statement.load(worker_ledger, trial.claim), statement.load(ledger, trial.claim))
+
     def test_only_structured_unfinished_goals_are_eligible(self):
         good = dict(outcome="failed", report=REPORT)
         self.assertTrue(pilot.unfinished(good))
@@ -45,6 +62,7 @@ class ContinuationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             pilot.proof(dict(route="witness", values=[]), "omega")
         self.assertIn("import Mathlib.Analysis.Real.Sqrt", pilot.formal_imports("Real.sqrt x = 1"))
+        self.assertIn("import Mathlib.Data.Int.ModEq", pilot.formal_imports("x ≡ y [ZMOD 7]"))
 
     def test_only_the_exact_terminal_placeholder_is_removed(self):
         src = floor.source
@@ -119,3 +137,18 @@ class ContinuationTests(unittest.TestCase):
             self.assertEqual(row["partial"], "linarith")
             self.assertFalse(row["candidate"] or row["draft"] or row["prefix"])
             self.assertIsNone(pilot_verify.verify_row(*args, row, set()))
+
+
+class CampaignTests(test_proof_floor.Scratch):
+    def test_unavailable_statement_halts_a_campaign(self):
+        args = self.freeze()
+
+        def missing(folder, *unused):
+            folder.mkdir()
+            return dict(ok=False, seconds=0.1, error="worker cannot find the frozen statement")
+
+        with patch.object(pilot, "trajectory", side_effect=missing) as launch, \
+                patch("builtins.print"), self.assertRaisesRegex(ValueError, "worker ledger unavailable"):
+            floor.run(args)
+        self.assertEqual(launch.call_count, 1)
+        self.assertFalse((args.run / "complete.json").exists())
