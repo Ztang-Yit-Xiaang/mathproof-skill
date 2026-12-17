@@ -29,28 +29,49 @@ def source_for(record, answer, count, prefix=None):
             statement.solution_prefix(record, polarity) + pilot.proof(answer, prefix).encode())
 
 
-def verify_partial(trial, interval, output):
-    """Recompute the draft decision from the saved Lean report, including error kinds."""
+def verify_feedback(trial, interval, output, stage, ctx):
+    """Check that feedback belongs to this worker, tactic and stage."""
     from mathproof_core import statement
 
-    feedback = output["feedback"]
     ledger = trial.ledger
-    routes = [e["data"] for e in interval if e["kind"] == "failed_route"]
-    if feedback["outcome"] == "clean":
-        require(not routes and feedback.get("partial") is False, "invalid clean draft")
+    routes = [e for e in interval if e["kind"] == "failed_route"]
+    if stage == 1:
+        require(not routes and not ({"feedback", "source"} & output.keys()),
+                "unexpected challenger feedback")
         return
-    require(feedback["outcome"] == "failed" and len(routes) == 1, "missing draft failure")
-    route = routes[0]
+
+    feedback = output["feedback"]
+    if feedback["outcome"] == "clean":
+        expected = dict(outcome="clean", detail="")
+        if stage == 0:
+            expected["partial"] = False
+        require(not routes and pilot.encode(feedback) == pilot.encode(expected),
+                "invalid clean proof feedback")
+        return
+    if feedback["outcome"] == "reused":
+        draft = trial.outputs[0]
+        require(stage == 2 and not routes and output["source"] == draft["source"]
+                and draft["feedback"]["outcome"] == "failed"
+                and feedback == dict(outcome="reused", detail=draft["feedback"]["detail"]),
+                "wrong reused feedback")
+        return
+
+    require(feedback["outcome"] == "failed" and len(routes) == 1, "missing draft failure or revision failure")
+    require(routes[0]["actor"]["context_id"] == ctx and routes[0]["claim"] == trial.claim,
+            "wrong failed-route worker")
+    route = routes[0]["data"]
     report = json.loads(ledger.get_artifact(route["report_hash"]))
     record = statement.load(ledger, trial.claim)
     header = statement.solution_prefix(record, "claim").decode()
-    expected = pilot.feedback_source(header, output["answer"])
-    require(report["source_hash"] == route["artifact"] == pilot.digest(expected.encode()),
-            "wrong failed draft")
+    prefix = pilot.partial_route(trial.outputs) if stage == 2 and trial.arm == "continue" else None
+    expected_source = pilot.feedback_source(header, output["answer"], prefix)
+    require(report["source_hash"] == route["artifact"] == pilot.digest(expected_source.encode()),
+            "wrong failed draft or revision")
     result = dict(outcome="failed", report=report)
-    require(feedback.get("partial") is pilot.unfinished(result)
-            and feedback == dict(pilot.feedback(result), partial=feedback["partial"]),
-            "incorrect partial feedback")
+    expected = pilot.feedback(result)
+    if stage == 0:
+        expected["partial"] = pilot.unfinished(result)
+    require(pilot.encode(feedback) == pilot.encode(expected), "incorrect partial feedback or revision report")
 
 
 def receipt_data(trial, raw, events, seen):
@@ -96,8 +117,8 @@ def receipt_data(trial, raw, events, seen):
                     require(len(proofs) == 1 and proofs[0]["author_context"] == ctx
                             and all(proofs[0].get(k) == result[k] for k in ("source", "answer", "feedback")),
                             "formal proof feedback mismatch")
-                    if stage == 0 and trial.arm in pilot.REVISION_ARMS:
-                        verify_partial(trial, interval, result)
+                if trial.arm in pilot.REVISION_ARMS:
+                    verify_feedback(trial, interval, result, stage, ctx)
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
     if not trial.case["proof_steps"]:

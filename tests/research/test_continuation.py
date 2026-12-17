@@ -45,7 +45,8 @@ class ContinuationTests(unittest.TestCase):
         for change in ({"errors": []}, {"errors": [error]}, {"errors": [GOAL, error]},
                        {"errors": [dict(GOAL, message="unsolved goals")]},
                        {"errors": [dict(GOAL, message="x"*710 + "⊢ True")]},
-                       {"goals": [{"goal": "⊢ True"}]}, {"environment_error": "timeout at ⊢ True"}):
+                       {"errors": [dict(GOAL, message="x"*698 + "\n⊢ True")]},
+                       {"goals": [{"goal": "⊢ True"}]}, {"environment_error": "timeout\n⊢ True"}):
             self.assertFalse(pilot.unfinished(dict(good, report=dict(REPORT, **change))))
         for outcome in ("clean", "reused", "environment-error"):
             self.assertFalse(pilot.unfinished(dict(good, outcome=outcome)))
@@ -123,6 +124,69 @@ class ContinuationTests(unittest.TestCase):
             self.assertEqual(jobs[:2], jobs[3:5])
             self.assertNotEqual(jobs[2], jobs[5])
             self.assertIn("remaining goals", jobs[5]["prompt"])
+
+    def test_error_exit_after_good_stdout_cannot_supply_a_partial(self):
+        with fixture.FormalPilotTests().workers() as (tmp, config, _, _):
+            lean_try.try_file.side_effect = lambda *a: REPORT
+            folder = Path(tmp) / "restart"
+            pilot.trajectory(folder, fixture.CASE, fixture.TARGET, "restart", 58, config, pilot.WALL)
+            raw = json.loads((folder/"raw.json").read_bytes())
+            trial = pilot.Trial(fixture.CASE, fixture.TARGET, "restart", 58, Ledger(folder/"ledger"), config)
+            trial.outputs = raw["outputs"][:1]
+            self.assertTrue(trial.outputs[0]["ok"])
+            status = dict(raw["status"], steps=[dict(raw["status"]["steps"][0], outcome="error")])
+            row = pilot.summarize(trial, status, True, 0, 1)
+            self.assertIsNone(row["partial"])
+            self.assertIsNone(row["draft"])
+
+    def test_feedback_is_specific_to_the_worker_and_stage(self):
+        with fixture.FormalPilotTests().workers() as (tmp, config, _, _):
+            folder = Path(tmp) / "continue"
+            pilot.trajectory(folder, fixture.CASE, fixture.TARGET, "continue", 58, config, pilot.WALL)
+            raw = json.loads((folder/"raw.json").read_bytes())
+            ledger = Ledger(folder/"ledger")
+            trial = pilot.Trial(fixture.CASE, fixture.TARGET, "continue", 58, ledger, config)
+            trial.outputs = raw["outputs"]
+            draft, review, revision = trial.outputs
+            context = raw["status"]["steps"][0]["context_id"]
+            failure = next(e for e in ledger.read() if e["kind"] == "failed_route")
+            pilot_verify.verify_feedback(trial, [failure], draft, 0, context)
+            for events, output, stage, actor in (
+                    ([failure], draft, 0, "wrong worker"),
+                    ([], dict(review, feedback={"detail": "worker id"}), 1, context),
+                    ([], dict(review, source="unexpected"), 1, context),
+                    ([failure], revision, 2, context),
+                    ([], dict(revision, feedback={"outcome": "reused", "detail": ""}), 2, context)):
+                with self.subTest(stage=stage), self.assertRaises(ValueError):
+                    pilot_verify.verify_feedback(trial, events, output, stage, actor)
+
+    def test_reused_failure_must_be_the_same_failed_draft(self):
+        with fixture.FormalPilotTests().workers() as (tmp, config, _, _), \
+                patch.object(fixture, "FINAL", fixture.DRAFT):
+            args = Path(tmp) / "restart", fixture.CASE, fixture.TARGET, "restart", 58, config
+            row = pilot.trajectory(*args, pilot.WALL)
+            ledger = Ledger(args[0] / "ledger")
+            trial = pilot.Trial(fixture.CASE, fixture.TARGET, "restart", 58, ledger, config)
+            trial.outputs = json.loads((args[0] / "raw.json").read_bytes())["outputs"]
+            last = trial.outputs[2]
+            self.assertEqual(last["feedback"]["outcome"], "reused")
+            self.assertIsNone(pilot_verify.verify_row(*args, row, set()))
+            with self.assertRaisesRegex(ValueError, "wrong reused feedback"):
+                pilot_verify.verify_feedback(trial, [], dict(last, source="other"), 2, "mock")
+
+    def test_failed_continuation_binds_both_tactics(self):
+        with fixture.FormalPilotTests().workers() as (tmp, config, _, _):
+            lean_try.try_file.side_effect = lambda *a: REPORT
+            args = Path(tmp) / "continue", fixture.CASE, fixture.TARGET, "continue", 58, config
+            row = pilot.trajectory(*args, pilot.WALL)
+            self.assertEqual(row["prefix"], fixture.DRAFT["route"])
+            self.assertIsNone(pilot_verify.verify_row(*args, row, set()))
+            ledger = Ledger(args[0] / "ledger")
+            trial = pilot.Trial(fixture.CASE, fixture.TARGET, "continue", 58, ledger, config)
+            trial.outputs = json.loads((args[0] / "raw.json").read_bytes())["outputs"]
+            first = next(e for e in ledger.read() if e["kind"] == "failed_route")
+            with self.assertRaisesRegex(ValueError, "wrong failed draft or revision"):
+                pilot_verify.verify_feedback(trial, [first], trial.outputs[2], 2, first["actor"]["context_id"])
 
     def test_failure_without_a_residual_restarts_in_both_arms(self):
         with fixture.FormalPilotTests().workers() as (tmp, config, jobs, attempts):

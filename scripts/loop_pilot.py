@@ -185,7 +185,7 @@ def unfinished(result):
     errors = report["errors"]
     return (result["outcome"] == "failed" and not report["environment_error"] and not report["goals"]
             and bool(errors) and all(m.get("kind") == "Tactic.unsolvedGoals" for m in errors)
-            and "⊢" in feedback(result)["detail"])
+            and re.search(r"(?m)^[ \t]*⊢[ \t]*\S", feedback(result)["detail"]) is not None)
 
 
 def partial_route(outputs):
@@ -426,7 +426,7 @@ def summarize(trial, status, replayed, patches, seconds):
                 and outputs and outputs[0]["ok"] and outputs[0]["feedback"]["outcome"] == "clean"):
             draft = outputs[0]["answer"]
         if trial.arm in REVISION_ARMS:
-            partial = partial_route(outputs)
+            partial = partial_route(outputs) if receipts and receipts[0]["outcome"] == "completed" else None
             row.update(partial=partial, prefix=partial if ok and trial.arm == "continue" else None)
         row.update(ledger_seconds=span, within_budget=eligible,
                    draft=draft, candidate=row["candidate"] and eligible)
