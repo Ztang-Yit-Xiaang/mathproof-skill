@@ -24,7 +24,7 @@ def require(value, problem):
 def source_for(record, answer, count):
     from mathproof_core import statement
     pilot.validate(answer, pilot.schema(count, False))
-    polarity = answer["polarity"]
+    polarity = answer["polarity"] if count else "claim"
     return (statement.target(record, polarity),
             statement.solution_prefix(record, polarity) + pilot.proof(answer).encode())
 
@@ -52,6 +52,7 @@ def receipt_data(trial, raw, events, seen):
         steps.append({key: item[key] for key in ("context_id", "role", "outcome")})
         # A receipt closes its worker's interval. The worker has already
         # appended its findings before the runner writes this event.
+        interval = events[len(prior):event["seq"]]
         prior = events[:event["seq"] + 1]
         if item["outcome"] == "timeout":
             continue
@@ -62,6 +63,15 @@ def receipt_data(trial, raw, events, seen):
         if item["outcome"] == "completed":
             require(result["ok"] and result["digest"] == trial.config["digest"], "model mismatch")
             pilot.validate(result["answer"], pilot.schema(len(trial.case["proof_steps"]), stage == 1))
+            if not trial.case["proof_steps"]:
+                request = trial.model_request(step["prompt"], item["model"], stage)
+                require(result.get("request_hash") == pilot.digest(pilot.encode(request).encode()),
+                        "formal generation settings mismatch")
+                if stage != 1:
+                    proofs = [e["data"] for e in interval if e["kind"] == "informal_proof"]
+                    require(len(proofs) == 1 and proofs[0]["author_context"] == ctx
+                            and all(proofs[0].get(k) == result[k] for k in ("source", "answer", "feedback")),
+                            "formal proof feedback mismatch")
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
 
@@ -80,7 +90,7 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
                "informal_audit", "note", "failed_route", "budget_stop"}
     require(all(e["kind"] in allowed and e["claim"] in (None, claim) for e in events),
             "unexpected ledger entry")
-    record = statement.build(claim, "pilot_target", target)
+    record = statement.build(claim, "pilot_target", target, config.get("preamble", ""))
     require(statement.load(ledger, claim) == record, "target mismatch")
     replayed = replay.verify_investigation(ledger.directory)
     status = raw["status"]
@@ -91,6 +101,10 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     spent = sum(e["data"]["seconds"] for e in events if e["kind"] == "agent_run")
     require(type(elapsed) in (int, float) and math.isfinite(elapsed) and elapsed + 0.001 >= spent,
             "invalid duration")
+    if not case["proof_steps"]:
+        limits = [e["data"] for e in events if e["kind"] == "budget"]
+        require(len(limits) == 1 and limits[0]["attempts"] == pilot.MAX_RUNS
+                and limits[0]["wall_seconds"] == pilot.WALL, "invalid formal budget")
     patches = len(obligations.open_patches(ledger, events, claim))
     expected = pilot.summarize(trial, status, True, patches, row["seconds"])
     require(pilot.encode(expected) == pilot.encode(row), "row mismatch")
