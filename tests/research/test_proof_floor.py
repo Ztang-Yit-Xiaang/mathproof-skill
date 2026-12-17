@@ -85,6 +85,22 @@ class PinTests(Scratch):
         with self.assertRaisesRegex(ValueError, "incomplete"):
             floor.replay(args)
 
+    def test_no_shortened_trial_at_the_deadline(self):
+        args = self.freeze()
+        clock = [0.]
+        def first(*items):
+            clock[0] = floor.CAP-2
+            items[0].mkdir()
+            return dict(ok=True, seconds=0.1)
+        with (patch.object(floor.time, "monotonic", side_effect=lambda: clock[0]),
+              patch.object(floor.pilot, "trajectory", side_effect=first) as run,
+              contextlib.redirect_stdout(io.StringIO()),
+              self.assertRaisesRegex(ValueError, "full trial")):
+            floor.run(args)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[-1], floor.pilot.WALL)
+        self.assertFalse((args.run/"complete.json").exists())
+
     def test_only_verified_candidates_enter_gate(self):
         args = self.freeze()
         args.run.mkdir()
@@ -165,7 +181,8 @@ class MarginTests(unittest.TestCase):
         a = dict(arm="loop", id="x", candidate="s")
         b = dict(arm="baseline", id="x", candidate=None)
         valid = {"s": dict(name="x", passed=True)}
-        for rows, checks in (([a],valid), ([a,a,b],valid), ([a,b],{}),
+        collision = [dict(a, id="y"), dict(b, id="y"), a, b]
+        for rows, checks in ((collision,valid), ([a],valid), ([a,a,b],valid), ([a,b],{}),
                              ([a,b],{"s": dict(name="y",passed=True)}),
                              ([a,b],{"s": dict(name="x",passed=1)}),
                              ([a,b],dict(valid, extra=valid["s"]))):

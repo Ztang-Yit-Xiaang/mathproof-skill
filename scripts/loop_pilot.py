@@ -7,6 +7,7 @@ of the answer key and kernel replay are separate, post-run operations.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 from hashlib import sha256
 import json
 import os
@@ -199,7 +200,11 @@ def record_answer(ledger, claim, actor, answer, stage, arm, project, deadline):
                                          timeout=limit, max_probes=0)
     else:
         report = lean_try.try_file(path, project, limit)
-        outcome = ("environment-error" if report["environment_error"] else
+        problem = report["environment_error"]
+        if "polarity" not in answer:
+            # Use the route runner's classification even on the baseline's direct Lean call.
+            problem = failed_routes._environment_error(report)
+        outcome = ("environment-error" if problem else
                    "failed" if report["errors"] or report["goals"] else "clean")
         result = {"outcome": outcome, "report": report}
     record = {"artifact": ledger.put_artifact(answer["reason"].encode()), "author_context": actor["context_id"],
@@ -224,6 +229,7 @@ def worker():
         print(encode(dict(ok=False, error="model timeout")))
         return 1
     result = json.loads(proc.stdout)
+    result["request_hash"] = digest(encode(req["model"]).encode())
     if result["ok"] and not proc.returncode:
         try:
             validate(result["answer"], req["model"]["schema"])
@@ -260,15 +266,17 @@ class Trial:
         return {"action": role, "tools": [], "reason": f"stage {stage}",
                 "prompt": prompt(self.case, self.target, self.arm, stage, prior)}
 
+    def model_request(self, text, model, stage):
+        return dict(CONFIG, prompt=text, model=model, digest=self.config["digest"],
+                    seed=self.seed + stage, schema=schema(len(self.case["proof_steps"]), stage == 1))
+
     def command(self, text, model, tools):
         stage = len(self.outputs)
-        spec = schema(len(self.case["proof_steps"]), stage == 1)
         req = {"scripts": self.config["scripts"], "project": self.config["project"],
                "deadline": min(self.deadline, time.monotonic() + WORKER_SECONDS),
                "ledger": str(self.ledger.directory), "stage": stage, "claim": self.claim, "arm": self.arm,
                "role": "challenger" if self.arm == "loop" and stage == 1 else "prover",
-               "model": dict(CONFIG, prompt=text, model=model, digest=self.config["digest"],
-                             seed=self.seed + stage, schema=spec)}
+               "model": self.model_request(text, model, stage)}
         return [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker"], encode(req)
 
     def parse(self, stdout, returncode):
@@ -325,7 +333,7 @@ def summarize(trial, status, replayed, patches, seconds):
         known = [o[field] for o in outputs if o.get(field) is not None]
         return sum(known) if known else None
 
-    return dict(id=trial.case["id"], arm=trial.arm, seed=trial.seed, ok=ok,
+    row = dict(id=trial.case["id"], arm=trial.arm, seed=trial.seed, ok=ok,
                 seconds=round(seconds, 3), calls=len(receipts), replayed=replayed,
                 prompt_tokens=total("prompt_tokens"), output_tokens=total("output_tokens"),
                 partial_tokens=len(outputs) != len(receipts) or any(
@@ -335,6 +343,15 @@ def summarize(trial, status, replayed, patches, seconds):
                 answer=last["answer"] if ok else None, source=last.get("source") if ok else None,
                 changed=ok and last["source"] != outputs[0]["source"],
                 candidate=ok and last["feedback"]["outcome"] == "clean")
+    if trial.case.get("proof_steps") == []:
+        # On some hosts the monotonic clock pauses during suspend. Never give
+        # credit when the ledger shows a late submission or a clock reversal.
+        stamps = [datetime.fromisoformat(e["ts"].replace("Z", "+00:00"))
+                  for e in trial.ledger.read()]
+        span = (stamps[-1] - stamps[0]).total_seconds()
+        eligible = stamps == sorted(stamps) and max(span, row["seconds"]) <= WALL
+        row.update(ledger_seconds=span, within_budget=eligible, candidate=row["candidate"] and eligible)
+    return row
 
 
 def trajectory(folder, case, target, arm, seed, config, wall):

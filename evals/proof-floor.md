@@ -40,7 +40,7 @@ python3 -I -B scripts/proof_floor.py run --data "$OUT/v2s.jsonl" \
   --project "$PROJECT" --plan "$OUT/plan.json" --pin "$PIN" --run "$OUT/trial"
 ```
 
-Keep the completion digest separately as well. The replay recomputes the sample and plan, reconstructs role prompts, verifies transcript receipts, checks the summaries against the ledgers and rebuilds eligible source files. Replay uses no model. The gate action repeats replay and checks each distinct clean final proof. A failed proof is recorded in the results. If the checker cannot run, no complete score is issued.
+Keep the completion digest separately as well. The replay recomputes the sample and plan, reconstructs role prompts and generation settings, verifies transcript receipts and proof feedback, checks the summaries against the ledgers and rebuilds eligible source files. The worker records a digest of each model request. This binds the requested seed to the transcript but cannot attest what the model server actually did. Replay uses no model. The gate action repeats replay and checks each distinct clean final proof. A failed proof is recorded in the results. If the checker cannot run, no complete score is issued.
 
 ```sh
 RECEIPT=replace_with_retained_completion_digest
@@ -53,6 +53,8 @@ python3 -I -B scripts/proof_floor.py gate --data "$OUT/v2s.jsonl" \
 ```
 
 Inspect `checks/results.json`, the generated sources and individual reports. Recheck with a fresh output path. Keep the original runtime when replaying old measurements. A runtime change invalidates its plan hash.
+
+A campaign stops before a shortened final trial. Replay requires the full trial allowance. Each formal row retains the monotonic duration and the span between the first and last ledger timestamps. If either exceeds 480 seconds or the ledger clock moves backwards, the row stays in the denominator and earns zero. Report these rows separately, since a suspended machine can affect one arm more than the other. Both arms treat Lean infrastructure diagnostics, including heartbeat exhaustion, as an unsuccessful worker run. A stored gate result must match the exact target for every attempt that cites it.
 
 ## Interpretation
 

@@ -72,10 +72,9 @@ def run(args):
     rows = []
     for case, seed, arm in jobs:
         left = int(start + CAP - time.monotonic())
-        require(left > 0, "incomplete campaign")
+        require(left >= pilot.WALL, "insufficient campaign time for a full trial")
         key = f"{case['id']}-{seed}-{arm}"
-        row = pilot.trajectory(out/key, case, items[case["id"]]["prop"], arm, seed, config,
-                               min(pilot.WALL, left))
+        row = pilot.trajectory(out/key, case, items[case["id"]]["prop"], arm, seed, config, pilot.WALL)
         rows.append(row)
         write_new(out/key/"row.json", row)
         print(f"{len(rows)}/{len(jobs)} {key} {row['seconds']}s ok={row['ok']}", flush=True)
@@ -113,7 +112,7 @@ def replay(args):
         require((folder/"row.json").read_bytes() == (pilot.encode(row)+"\n").encode(), "row changed")
         item = items[case["id"]]
         checked = verify_row(folder, case, item["prop"], arm, seed, config, row, seen)
-        require(0 <= row["seconds"] <= pilot.WALL, "invalid trial duration")
+        require(0 <= row["seconds"], "invalid trial duration")
         require(row["replayed"] and 1 <= row["calls"] <= pilot.MAX_RUNS, "missing trial receipts")
         if row["ok"]:
             require(row["calls"] == pilot.MAX_RUNS, "missing generation")
@@ -145,15 +144,17 @@ def check(proofs, directory, project):
 
 
 def score(attempts, checks):
-    expected = {r["candidate"]: r["id"] for r in attempts if r["candidate"]}
-    require(checks.keys() == expected.keys(), "missing or extra results")
-    for sha, name in expected.items():
-        require(checks[sha]["name"] == name and type(checks[sha]["passed"]) is bool, "wrong gate result")
+    expected = {r["candidate"] for r in attempts if r["candidate"]}
+    require(checks.keys() == expected, "missing or extra results")
     arms = {}
     for row in attempts:
+        sha = row["candidate"]
+        if sha is not None:
+            require(checks[sha]["name"] == row["id"] and type(checks[sha]["passed"]) is bool,
+                    "wrong gate result")
         pair = arms.setdefault(row["id"], {})
         require(row["arm"] not in pair, "duplicate arm")
-        pair[row["arm"]] = bool(row["candidate"] and checks[row["candidate"]]["passed"])
+        pair[row["arm"]] = sha is not None and checks[sha]["passed"]
     require(arms and all(set(p) == {"baseline","loop"} for p in arms.values()), "unpaired sample")
     counts = {arm: sum(p[arm] for p in arms.values()) for arm in ("baseline","loop")}
     wins = sum(p["loop"] and not p["baseline"] for p in arms.values())
@@ -186,7 +187,7 @@ def main():
         return
     if not args.receipt:
         parser.error("provide --receipt")
-    complete, proofs, attempts = replay(args)
+    _, proofs, attempts = replay(args)
     print(len(attempts), "replayed trials,", len(proofs), "distinct final candidates")
     if args.action == "gate":
         if not args.out:

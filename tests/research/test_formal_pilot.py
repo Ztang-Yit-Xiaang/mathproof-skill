@@ -1,4 +1,5 @@
 """Exercise proof-only pilot scheduling and replay with synthetic workers and Lean feedback."""
+from datetime import datetime, timedelta
 import io
 import json
 import os
@@ -54,6 +55,23 @@ class FormalPilotTests(unittest.TestCase):
             with self.subTest(step=step), self.assertRaises(ValueError):
                 pilot.validate(dict(REVIEW, step=step), spec)
 
+    def test_identical_environment_errors_stop_both_arms(self):
+        actor = dict(context_id="mock", role="prover", kind="agent")
+        claim = "pilot/toy"
+        with tempfile.TemporaryDirectory() as tmp:
+            for arm in ("baseline", "loop"):
+                ledger = Ledger.init(Path(tmp) / arm)
+                ledger.append("claim_created", claim, dict(kind="lemma", text=CASE["claim"]), actor)
+                statement.record_statement(ledger, claim, "pilot_target", TARGET, PREAMBLE, actor=actor)
+                error = dict(message="maximum heartbeats exceeded")
+                report = dict(errors=[error], goals=[], warnings=[], environment_error=None)
+                with (patch.object(pilot, "Path", lambda name: Path(tmp) / name),
+                      patch.object(failed_routes, "_environment", return_value={}),
+                      patch.object(lean_try, "try_file", return_value=report)):
+                    result = pilot.record_answer(ledger, claim, actor, DRAFT, 0, arm, Path(tmp),
+                                                 pilot.time.monotonic()+30)
+                self.assertEqual(result["feedback"]["outcome"], "environment-error")
+
     def test_paired_workers_freeze_and_replay_the_same_target(self):
         jobs, attempts, seen = [], [], set()
 
@@ -89,11 +107,11 @@ class FormalPilotTests(unittest.TestCase):
             for case, seed, arm in pilot.design([CASE], [17]):
                 folder = Path(tmp) / arm
                 args = folder, case, TARGET, arm, seed
-                row = pilot.trajectory(*args, config, 45)
+                row = pilot.trajectory(*args, config, pilot.WALL)
                 self.assertTrue(row["ok"] and row["candidate"] and row["changed"], row)
                 self.assertEqual((row["calls"], row["open_patches"]), (3, int(arm == "loop")))
                 budget = next(e["data"] for e in Ledger(folder / "ledger").read() if e["kind"] == "budget")
-                self.assertEqual((budget["attempts"], budget["wall_seconds"]), (3, 45))
+                self.assertEqual((budget["attempts"], budget["wall_seconds"]), (3, pilot.WALL))
                 decl, source = pilot_verify.verify_row(*args, config, row, seen)
                 self.assertEqual(decl, "pilot_target")
                 header = f"{PREAMBLE}\n\ntheorem pilot_target : ({TARGET}) := by\n  try intros\n"
@@ -103,6 +121,32 @@ class FormalPilotTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "target mismatch"):
                     pilot_verify.verify_row(*args, dict(config, preamble=""), row, set())
                 raw = json.loads((folder / "raw.json").read_bytes())
+                with self.assertRaisesRegex(ValueError, "generation settings"):
+                    pilot_verify.verify_row(folder, case, TARGET, arm, seed+1,
+                                            config, dict(row, seed=seed+1), set())
+                self.assertTrue(row["within_budget"])
+                self.assertGreaterEqual(row["ledger_seconds"], 0)
+                with (patch.object(pilot, "WALL", pilot.WALL + 1),
+                      self.assertRaisesRegex(ValueError, "formal budget")):
+                    pilot_verify.verify_row(*args, config, row, set())
+                with self.assertRaisesRegex(ValueError, "row mismatch"):
+                    pilot_verify.verify_row(*args, config, dict(row, seconds=481), set())
+                ledger = Ledger(folder / "ledger")
+                events = ledger.read()
+                trial = pilot.Trial(case, TARGET, arm, seed, ledger, config)
+                trial.outputs = raw["outputs"]
+                for delta in (-1, 481):
+                    start = datetime.fromisoformat(events[0]["ts"].replace("Z", "+00:00"))
+                    late = dict(events[-1], ts=(start + timedelta(seconds=delta)).isoformat())
+                    with patch.object(ledger, "read", return_value=events[:-1] + [late]):
+                        counted = pilot.summarize(trial, raw["status"], True, 0, row["seconds"])
+                    self.assertEqual(counted["ledger_seconds"], delta)
+                    self.assertFalse(counted["within_budget"] or counted["candidate"])
+                latest = next(e for e in reversed(events) if e["kind"] == "informal_proof")
+                latest["data"]["feedback"]["outcome"] = "failed"
+                trial = pilot.Trial(case, TARGET, arm, seed, ledger, config)
+                with self.assertRaisesRegex(ValueError, "feedback mismatch"):
+                    pilot_verify.receipt_data(trial, raw, events, set())
                 raw["outputs"][0]["answer"]["route"] = "ring"
                 pilot.save(folder / "raw.json", raw)
                 with self.assertRaisesRegex(ValueError, "transcript mismatch"):
