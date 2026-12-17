@@ -1,5 +1,6 @@
 """Exercise proof-only pilot scheduling and replay with synthetic workers and Lean feedback."""
 from datetime import datetime, timedelta
+from contextlib import contextmanager
 import io
 import json
 import os
@@ -72,14 +73,17 @@ class FormalPilotTests(unittest.TestCase):
                                                  pilot.time.monotonic()+30)
                 self.assertEqual(result["feedback"]["outcome"], "environment-error")
 
-    def test_paired_workers_freeze_and_replay_the_same_target(self):
-        jobs, attempts, seen = [], [], set()
+    @contextmanager
+    def workers(self, *, bad_tactic="linarith", failed_stage=None):
+        jobs, attempts = [], []
 
         def communicate(input, timeout):
             # Run the real worker in process, preserving its private directory and context.
             launch = popen.call_args.kwargs
             req = json.loads(input)
             reply = dict(ok=True, digest=config["digest"], answer=(DRAFT, REVIEW, FINAL)[req["stage"]])
+            if req["stage"] == failed_stage:
+                reply = dict(ok=False, error="model timeout")
             with (patch.object(sys, "stdin", io.StringIO(input.decode())),
                   patch.object(sys, "stdout", io.StringIO()) as out,
                   patch.object(sys, "path", sys.path.copy()),
@@ -94,7 +98,7 @@ class FormalPilotTests(unittest.TestCase):
 
         def feedback(path, project, timeout):
             attempts.append(path.read_text(encoding="utf-8"))
-            errors = [dict(message="draft failed")] if attempts[-1].endswith("  linarith\n") else []
+            errors = [dict(message="draft failed")] if attempts[-1].endswith(f"  {bad_tactic}\n") else []
             return dict(errors=errors, warnings=[], goals=[], environment_error=None)
 
         with (tempfile.TemporaryDirectory() as tmp, patch.dict(agent_runner.ADAPTERS),
@@ -104,11 +108,56 @@ class FormalPilotTests(unittest.TestCase):
             popen.return_value.communicate.side_effect = communicate
             config = dict(model="mock", digest="a" * 64, project=tmp, scripts=str(_paths.SCRIPTS),
                           preamble=PREAMBLE)
+            yield tmp, config, jobs, attempts
+
+    def test_clean_draft_can_survive_a_failed_revision_or_worker(self):
+        for stage in (None, 1, 2):
+            with self.subTest(stage=stage), self.workers(bad_tactic="omega", failed_stage=stage) as fixture:
+                tmp, config, _, _ = fixture
+                folder = Path(tmp) / "loop"
+                args = folder, CASE, TARGET, "loop", 17
+                row = pilot.trajectory(*args, config, pilot.WALL)
+                self.assertEqual(row["ok"], stage is None)
+                self.assertEqual(row["draft"], DRAFT)
+                self.assertFalse(row["candidate"])
+                self.assertIsNone(pilot_verify.verify_row(*args, config, row, set()))
+                with self.assertRaisesRegex(ValueError, "row mismatch"):
+                    pilot_verify.verify_row(*args, config, dict(row, draft=FINAL), set())
+                if stage is None:
+                    continue
+                # A stopped trajectory must still validate the nominated source.
+                raw = json.loads((folder / "raw.json").read_bytes())
+                draft_sha = raw["outputs"][0]["source"]
+                fetch = Ledger.get_artifact
+
+                def corrupted(ledger, sha):
+                    return b"bogus" if sha == draft_sha else fetch(ledger, sha)
+
+                with (patch.object(Ledger, "get_artifact", corrupted),
+                      self.assertRaisesRegex(ValueError, "different proof source")):
+                    pilot_verify.verify_row(*args, config, row, set())
+
+    def test_clean_draft_is_ineligible_after_a_clock_gap(self):
+        with self.workers(bad_tactic="omega") as (tmp, config, _, _):
+            folder = Path(tmp) / "loop"
+            row = pilot.trajectory(folder, CASE, TARGET, "loop", 17, config, pilot.WALL)
+            self.assertEqual(row["draft"], DRAFT)
+            trial = pilot.Trial(CASE, TARGET, "loop", 17, Ledger(folder / "ledger"), config)
+            raw = json.loads((folder / "raw.json").read_bytes())
+            trial.outputs = raw["outputs"]
+            late = pilot.summarize(trial, raw["status"], True, 0, pilot.WALL + 1)
+            self.assertFalse(late["within_budget"])
+            self.assertIsNone(late["draft"])
+
+    def test_paired_workers_freeze_and_replay_the_same_target(self):
+        seen = set()
+        with self.workers() as (tmp, config, jobs, attempts):
             for case, seed, arm in pilot.design([CASE], [17]):
                 folder = Path(tmp) / arm
                 args = folder, case, TARGET, arm, seed
                 row = pilot.trajectory(*args, config, pilot.WALL)
                 self.assertTrue(row["ok"] and row["candidate"] and row["changed"], row)
+                self.assertIsNone(row["draft"])
                 self.assertEqual((row["calls"], row["open_patches"]), (3, int(arm == "loop")))
                 budget = next(e["data"] for e in Ledger(folder / "ledger").read() if e["kind"] == "budget")
                 self.assertEqual((budget["attempts"], budget["wall_seconds"]), (3, pilot.WALL))

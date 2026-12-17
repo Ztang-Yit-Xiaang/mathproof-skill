@@ -108,12 +108,14 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     patches = len(obligations.open_patches(ledger, events, claim))
     expected = pilot.summarize(trial, status, True, patches, row["seconds"])
     require(pilot.encode(expected) == pilot.encode(row), "row mismatch")
-    if row["ok"]:
-        for stage in (0, 2):
-            output = trial.outputs[stage]
-            decl, source = source_for(record, output["answer"], len(case["proof_steps"]))
-            require(source == ledger.get_artifact(output["source"]), "different proof source")
-        if row["candidate"]:
+    # Even if a later worker stopped, a nominated draft must match its
+    # original artifact. Never recover it from an unverified row alone.
+    stages = (0, 2) if row["ok"] else (0,) if row.get("draft") is not None else ()
+    for stage in stages:
+        output = trial.outputs[stage]
+        decl, source = source_for(record, output["answer"], len(case["proof_steps"]))
+        require(source == ledger.get_artifact(output["source"]), "different proof source")
+        if stage == 2 and row["candidate"]:
             return decl, source
     return None
 

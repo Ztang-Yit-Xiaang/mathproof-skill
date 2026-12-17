@@ -19,17 +19,21 @@ def group(name):
     return next((g for g in GROUPS[:-1] if name.startswith(g)), GROUPS[-1])
 
 
-def draw(items):
+def draw(items, block=0):
+    """Return a disjoint block of four rows per stratum in the fixed hash order."""
+    if type(block) is not int or block < 0:
+        raise ValueError("invalid sample block")
+    start = 4 * block
     rows = [r for r in items if r["split"] == "valid"]
     if len({r["name"] for r in rows}) != len(rows):
         raise ValueError("duplicate validation name")
     selected = []
     for category in GROUPS:
         pool = [r for r in rows if group(r["name"]) == category]
-        if len(pool) < 4:
+        if len(pool) < start + 4:
             raise ValueError("undersized stratum")
         pool.sort(key=lambda r: hashlib.sha256(("BM-003/v1/" + r["name"]).encode()).digest())
-        selected.extend(pool[:4])
+        selected.extend(pool[start:start+4])
     return selected
 
 
@@ -55,12 +59,12 @@ def proposition(name, raw):
     raise ValueError("unsupported binder syntax")
 
 
-def sample(raw):
+def sample(raw, block=0):
     # Check the bytes first. Input files can contain executable Lean source.
     if hashlib.sha256(raw).hexdigest() != SHA256:
         raise ValueError("source digest mismatch")
     result = []
-    for r in draw(map(json.loads, raw.splitlines())):
+    for r in draw(map(json.loads, raw.splitlines()), block):
         if r["header"] != HEADER:
             raise ValueError("unexpected header")
         name, theorem = r["name"], r["formal_statement"]

@@ -163,6 +163,21 @@ def feedback(result):
             "\n".join(errors + goals))[:700]}
 
 
+def formal_imports(header):
+    """Keep feedback imports small. The final checker always loads full Mathlib."""
+    modules = []
+    if "NNReal" in header or ("ℝ" in header and " ^ " in header):
+        modules.extend(["Analysis.SpecialFunctions.Pow.Real", "Analysis.Real.Sqrt"])
+    for token, module in (("Real.pi", "Analysis.SpecialFunctions.Trigonometric.Basic"),
+                          ("Nat.digits", "Data.Nat.Digits.Defs"),
+                          ("Nat.Prime", "Data.Nat.Prime.Defs"),
+                          ("ZMod", "Data.ZMod.Basic"),
+                          ("ℂ", "Data.Complex.Basic")):
+        if token in header:
+            modules.append(module)
+    return "".join(f"import Mathlib.{name}\n" for name in modules) + FORMAL_IMPORTS
+
+
 def record_answer(ledger, claim, actor, answer, stage, arm, project, deadline):
     from mathproof_core import failed_routes, lean_try, statement
 
@@ -184,11 +199,7 @@ def record_answer(ledger, claim, actor, answer, stage, arm, project, deadline):
     body = proof(answer)
     full = ledger.put_artifact((header + body).encode())
     path = Path("Attempt.lean")
-    imports = IMPORTS
-    if "polarity" not in answer:
-        imports = FORMAL_IMPORTS
-        if "NNReal" in header or ("ℝ" in header and " ^ " in header):
-            imports = "import Mathlib.Analysis.SpecialFunctions.Pow.Real\nimport Mathlib.Analysis.Real.Sqrt\n" + imports
+    imports = IMPORTS if "polarity" in answer else formal_imports(header)
     path.write_text(imports + header.removeprefix("import Mathlib\n\n") + body, encoding="utf-8")
     # Lean has its own process group. Give its runner time to terminate that
     # group and return the receipt before the outer timeout fires.
@@ -350,7 +361,14 @@ def summarize(trial, status, replayed, patches, seconds):
                   for e in trial.ledger.read()]
         span = (stamps[-1] - stamps[0]).total_seconds()
         eligible = stamps == sorted(stamps) and max(span, row["seconds"]) <= WALL
-        row.update(ledger_seconds=span, within_budget=eligible, candidate=row["candidate"] and eligible)
+        # A completed first worker can still supply a proof if a later worker
+        # fails. Only replay and the full checker can turn it into a selection.
+        draft = None
+        if (eligible and replayed and receipts and receipts[0]["outcome"] == "completed"
+                and outputs and outputs[0]["ok"] and outputs[0]["feedback"]["outcome"] == "clean"):
+            draft = outputs[0]["answer"]
+        row.update(ledger_seconds=span, within_budget=eligible,
+                   draft=draft, candidate=row["candidate"] and eligible)
     return row
 
 

@@ -1,7 +1,7 @@
 """Paired, bounded formal proof attempts on pinned miniF2F-v2s validation statements.
 
 Freeze the plan before running. The replay reconstructs inputs, prompts and sources.
-Only a new local checker run on the original external theorem awards proof credit.
+Keep the latest candidate that passes the local checker for the original theorem.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ MODEL = "llama3.2:latest"
 DIGEST = "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
 SEED = 58
 MARGIN = 2
+RETENTION_GAIN = 1
 CAP = 12000
 BRIDGE = "floor_statement_binding"
 
@@ -33,8 +34,8 @@ def write_new(path, value):
         stream.write(pilot.encode(value) + "\n")
 
 
-def design(data, project):
-    rows = source.sample(data)
+def design(data, project, block=0):
+    rows = source.sample(data, block)
     # Only the formal statement may cross into an agent context.
     cases = [dict(id=r["name"], claim=r["theorem"], proof_steps=[]) for r in rows]
     props = {r["name"]: r["prop"] for r in rows}
@@ -51,13 +52,15 @@ def design(data, project):
                 dataset_sha256=pilot.digest(data), strata=list(source.GROUPS),
                 order=[[c["id"], s, arm] for c,s,arm in jobs],
                 margin_net_targets=MARGIN, worker_seconds=pilot.WORKER_SECONDS,
-                credit="complete trial, clean final, checked original statement and type bridge",
+                sample_block=block, max_checks_per_trial=2, selection="latest-verified",
+                minimum_loop_recoveries=RETENTION_GAIN,
+                credit="checked original declaration and binding, revision preferred over draft",
                 tactics=list(pilot.TACTICS))
     return plan, config, jobs, {r["name"]: r for r in rows}
 
 
 def pinned(args, pin):
-    meta = design(args.data.read_bytes(), args.project)
+    meta = design(args.data.read_bytes(), args.project, getattr(args, "block", 0))
     raw = args.plan.read_bytes()
     require(pilot.digest(raw) == pin, "wrong plan digest")
     require(raw == (pilot.encode(meta[0]) + "\n").encode(), "changed plan or runtime")
@@ -97,6 +100,15 @@ def candidate(item, answer):
     return (source.PREFIX + original + "\n" + body + "\n" + alias).encode()
 
 
+def nominate(proofs, item, answer):
+    if answer is None:
+        return None
+    content = candidate(item, answer)
+    sha = pilot.digest(content)
+    proofs[sha] = (item["name"], content)
+    return sha
+
+
 def replay(args):
     plan, config, jobs, items = pinned(args, args.pin)
     raw = (args.run/"complete.json").read_bytes()
@@ -116,12 +128,9 @@ def replay(args):
         require(row["replayed"] and 1 <= row["calls"] <= pilot.MAX_RUNS, "missing trial receipts")
         if row["ok"]:
             require(row["calls"] == pilot.MAX_RUNS, "missing generation")
-        sha = None
-        if checked is not None:
-            content = candidate(item, row["answer"])
-            sha = pilot.digest(content)
-            proofs[sha] = (item["name"], content)
-        attempts.append(dict(id=case["id"], arm=arm, candidate=sha, stratum=item["stratum"]))
+        draft = nominate(proofs, item, row.get("draft"))
+        final = nominate(proofs, item, row["answer"]) if checked is not None else None
+        attempts.append(dict(id=case["id"], arm=arm, draft=draft, candidate=final, stratum=item["stratum"]))
     require(sum(r["seconds"] for r in rows) <= complete["seconds"] + .001*len(rows), "inconsistent time")
     require(pinned(args, args.pin)[0] == plan, "changed plan")
     return complete, proofs, attempts
@@ -131,6 +140,7 @@ def check(proofs, directory, project):
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     results = {}
     for sha, (name, content) in proofs.items():
+        require(pilot.digest(content) == sha, "wrong proof digest")
         (directory/f"{sha}.lean").write_bytes(content)
         start = time.monotonic()
         report = gate.run_checker(content, name, project)
@@ -143,18 +153,16 @@ def check(proofs, directory, project):
     return results
 
 
-def score(attempts, checks):
-    expected = {r["candidate"] for r in attempts if r["candidate"]}
-    require(checks.keys() == expected, "missing or extra results")
-    arms = {}
-    for row in attempts:
-        sha = row["candidate"]
-        if sha is not None:
-            require(checks[sha]["name"] == row["id"] and type(checks[sha]["passed"]) is bool,
-                    "wrong gate result")
-        pair = arms.setdefault(row["id"], {})
-        require(row["arm"] not in pair, "duplicate arm")
-        pair[row["arm"]] = sha is not None and checks[sha]["passed"]
+def verified(row, sha, checks):
+    if sha is None:
+        return False
+    result = checks.get(sha)
+    require(isinstance(result, dict) and result.get("name") == row["id"]
+            and type(result.get("passed")) is bool, "wrong gate result")
+    return result["passed"]
+
+
+def paired(arms):
     require(arms and all(set(p) == {"baseline","loop"} for p in arms.values()), "unpaired sample")
     counts = {arm: sum(p[arm] for p in arms.values()) for arm in ("baseline","loop")}
     wins = sum(p["loop"] and not p["baseline"] for p in arms.values())
@@ -163,12 +171,59 @@ def score(attempts, checks):
                 ties=len(arms)-wins-losses, margin_met=wins-losses >= MARGIN, by_target=arms)
 
 
+def score(attempts, checks):
+    """Compare arms under the historical, revision-only policy."""
+    return preservation([dict(row, draft=None) for row in attempts], checks)["final_only"]
+
+
+def preservation(attempts, checks):
+    """Choose within a single trajectory. Even a superseded draft must have a valid receipt."""
+    expected = {r[k] for r in attempts for k in ("draft", "candidate") if r[k] is not None}
+    require(checks.keys() == expected, "missing or extra results")
+    kept, finals, selections = {}, {}, []
+    for row in attempts:
+        name, arm = row["id"], row["arm"]
+        pair = kept.setdefault(name, {})
+        require(arm not in pair, "duplicate arm")
+        draft = verified(row, row["draft"], checks)
+        final = verified(row, row["candidate"], checks)
+        finals.setdefault(name, {})[arm] = final
+        stage = source_hash = None
+        if final:
+            stage, source_hash = "revision", row["candidate"]
+        elif draft:
+            stage, source_hash = "draft", row["draft"]
+        pair[arm] = source_hash is not None
+        selections.append(dict(id=name, arm=arm, stage=stage, source=source_hash))
+    comparison, control = paired(kept), paired(finals)
+    gained = {arm: n - control["successes"][arm] for arm, n in comparison["successes"].items()}
+    return dict(selections=selections, comparison=comparison, final_only=control,
+                recovered=gained, retention_met=gained["loop"] >= RETENTION_GAIN)
+
+
+def save_selected(directory, selections, proofs):
+    """Export only verified bytes. Numeric filenames never use a problem name as a path."""
+    selected = directory / "selected"
+    selected.mkdir()
+    for i, row in enumerate(selections, 1):
+        sha = row["source"]
+        if sha is None:
+            continue
+        name, content = proofs[sha]
+        require(row["id"] == name and pilot.digest(content) == sha, "selected proof mismatch")
+        path = selected / f"{i:03d}.lean"
+        with path.open("xb") as stream:
+            stream.write(content)
+        row["file"] = path.relative_to(directory).as_posix()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("freeze","run","replay","gate"))
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--block", type=int, default=0, help="zero-based block of four per stratum")
     parser.add_argument("--pin")
     parser.add_argument("--run", type=Path)
     parser.add_argument("--receipt")
@@ -176,7 +231,7 @@ def main():
     args = parser.parse_args()
     args.project = args.project.resolve()
     if args.action == "freeze":
-        plan = design(args.data.read_bytes(), args.project)[0]
+        plan = design(args.data.read_bytes(), args.project, args.block)[0]
         write_new(args.plan, plan)
         print("Plan SHA-256", pilot.digest(args.plan.read_bytes()))
         return
@@ -188,16 +243,17 @@ def main():
     if not args.receipt:
         parser.error("provide --receipt")
     _, proofs, attempts = replay(args)
-    print(len(attempts), "replayed trials,", len(proofs), "distinct final candidates")
+    print(len(attempts), "replayed trials,", len(proofs), "distinct candidates")
     if args.action == "gate":
         if not args.out:
             parser.error("provide --out for a new check directory")
         checks = check(proofs, args.out, args.project)
         pinned(args, args.pin)
-        result = score(attempts, checks)
+        result = preservation(attempts, checks)
+        save_selected(args.out, result["selections"], proofs)
         write_new(args.out/"results.json", dict(plan=args.pin, receipt=args.receipt,
-                  attempts=attempts, checks=checks, comparison=result))
-        print(result["successes"])
+                  attempts=attempts, checks=checks, **result))
+        print("Retained", result["comparison"]["successes"], "final only", result["final_only"]["successes"])
 
 
 if __name__ == "__main__":
