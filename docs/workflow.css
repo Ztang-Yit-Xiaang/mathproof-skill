@@ -1,0 +1,363 @@
+/* Recorded sessions, workflow and animated reference diagram from the published site. */
+:root{
+  --l1-hot:#22c55e;--l2-hot:#3b82f6;--l3-hot:#8b5cf6;
+  --l1:#81efc2;--l1-soft:#0e2824;--l2:#89bcff;--l2-soft:#10203a;--l3:#c3acff;--l3-soft:#201935;
+  --ok-soft:#12312c;--warn-soft:#332817;--bad-soft:#361c21;--accent-soft:#152942;--shadow:0 12px 40px #0003;
+}
+/* audit card */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.audit{padding:22px 22px 18px}
+.audit .lbl{font:600 .72rem var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.audit .claim{font-family:var(--serif);font-size:1.12rem;margin:.35em 0 1em}
+.step{display:flex;gap:12px;padding:9px 0;border-top:1px dashed var(--line);font-size:.95rem}
+.step .n{font:500 .8rem var(--mono);color:var(--ink-3);width:22px;flex:none;padding-top:2px}
+.step.bad{background:var(--bad-soft);margin-inline:-22px;padding-inline:22px;border-top-color:transparent}
+.step.bad .n{color:var(--bad)}
+.why{font-size:.86rem;color:var(--bad);margin-top:3px}
+/* problem */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media (max-width:820px){.two{grid-template-columns:1fr}}
+.rule{border-left:3px solid var(--accent);padding:6px 0 6px 18px;font-family:var(--serif);font-size:1.18rem;color:var(--ink);margin:1.2em 0}
+
+/* pipeline */
+.pipe{display:flex;flex-wrap:wrap;gap:0;margin-top:28px;counter-reset:s}
+.pipe .st{flex:1 1 150px;position:relative;padding:16px 16px 16px 16px;background:var(--surface);border:1px solid var(--line);margin:-1px 0 0 -1px}
+.pipe .st:first-child{border-radius:12px 0 0 12px}
+.pipe .st:last-child{border-radius:0 12px 12px 0;background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+@media (max-width:820px){.pipe .st,.pipe .st:first-child,.pipe .st:last-child{border-radius:0;flex-basis:50%}}
+.st b{display:block;font:600 .95rem var(--sans);margin-bottom:3px}
+.st b::before{counter-increment:s;content:counter(s) " ";font:500 .78rem var(--mono);color:var(--ink-3);margin-right:4px}
+.st span{font-size:.86rem;color:var(--ink-2);line-height:1.45;display:block}
+
+/* examples tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:26px 0 0}
+.tabs button{font:500 .9rem var(--sans);padding:8px 14px;border-radius:9px 9px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--sunk);color:var(--ink-2);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;position:relative;top:1px}
+.benchmark{padding:24px;border-radius:0 12px 12px 12px}
+.benchmark blockquote{margin:0 0 .8em;font-family:var(--serif);font-size:1.1rem}
+.benchmark .verdict{margin:0 0 12px}
+.out{color:var(--ink-2)}
+.out .pass{color:var(--ok);font-weight:600}
+.out .fail{color:var(--bad);font-weight:600}
+
+.theorem{padding:24px 26px;margin-top:22px}
+.theorem .hd{font:600 .78rem var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.theorem p,.theorem li{font-family:var(--serif);font-size:1.08rem}
+.theorem li{margin:6px 0}
+.found{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+@media (max-width:820px){.found{grid-template-columns:1fr}}
+.found .card{padding:20px 22px}
+.found h3{font-size:1.08rem;margin-bottom:.3em}
+
+/* checker */
+.checks{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.checks li{display:flex;gap:10px;align-items:flex-start}
+.checks li::before{content:"";flex:none;width:18px;height:18px;margin-top:4px;border-radius:5px;background:var(--ok-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='%231f7a4d' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
+
+.loop-diagram{margin-top:30px;display:grid;gap:14px}
+.loop{position:relative;border-radius:18px;padding:22px 22px 18px;border:1.5px solid color-mix(in srgb,var(--c) 40%,var(--line));background:linear-gradient(180deg,var(--c-soft),color-mix(in srgb,var(--c-soft) 35%,var(--surface)) 140px)}
+.loop.l3{--c:var(--l3);--hot:var(--l3-hot);--c-soft:var(--l3-soft);box-shadow:var(--shadow)}
+.loop.l2{--c:var(--l2);--hot:var(--l2-hot);--c-soft:var(--l2-soft);margin-top:18px}
+.loop.l1{--c:var(--l1);--hot:var(--l1-hot);--c-soft:var(--l1-soft);margin-top:16px;background:var(--surface)}
+.lh{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:start}
+.lh .num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 .95rem var(--serif);color:var(--c);border:1.5px solid var(--c);background:var(--surface);position:relative}
+.lh .num svg.ring{position:absolute;inset:-7.5px;width:calc(100% + 15px);height:calc(100% + 15px);color:var(--c);opacity:.55}
+.loop:hover>.lh .num svg.ring{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.loop:hover>.lh .num svg.ring{animation:none}}
+.lh h3{font-size:1.18rem;color:var(--ink)}
+.lh p{margin:.15em 0 0;color:var(--ink-2);font-size:.93rem;line-height:1.5}
+.lh .pill{justify-self:end}
+.pill{font:600 .7rem var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.pill.now{background:var(--ok-soft);color:var(--ok)}
+.pill.part{background:var(--warn-soft);color:var(--warn)}
+.pill.plan{background:var(--sunk);color:var(--ink-3);border:1px dashed var(--line)}
+.agents2{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin-top:16px}
+.node{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 15px;display:flex;flex-direction:column;gap:3px}
+.node b{font:600 .95rem var(--sans);display:flex;align-items:center;gap:8px}
+.node b svg{flex:none;color:var(--c)}
+.node span{font-size:.86rem;color:var(--ink-2);line-height:1.45}
+.node .pill{align-self:flex-start;margin-top:6px;font-size:.68rem;line-height:1.3}
+.node.ghost{border-style:dashed;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.bidir{display:grid;place-items:center;color:var(--c);font:500 .72rem var(--sans);text-align:center;gap:2px;padding-inline:2px}
+.bidir small{color:var(--ink-3);font-size:.7rem;letter-spacing:.04em}
+.flow{display:grid;gap:10px;margin-top:16px}
+.flow .node.top{text-align:center;align-items:center}
+.fork{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fork .node{align-items:center;text-align:center}
+.down{display:grid;place-items:center;color:var(--ink-3);height:14px}
+.cycle{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:12px;font:500 .82rem var(--sans);color:var(--ink-2)}
+.cycle i{font-style:normal;padding:3px 10px;border-radius:999px;background:var(--surface);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
+.cycle .ar{color:var(--c);padding:0;border:0;background:none}
+.fb{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 0 2px;font-size:.86rem;color:var(--ink-2);text-align:center}
+.fb svg{flex:none;color:var(--c)}
+.gen{margin-top:16px;text-align:center}
+.gen .node{align-items:center;border-color:color-mix(in srgb,var(--l3) 35%,var(--line))}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px}
+.chips em{font:500 .78rem var(--sans);font-style:normal;padding:3px 9px;border-radius:6px;background:var(--sunk);color:var(--ink-2)}
+.registry{position:relative;margin-top:22px;padding:18px 22px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.registry::before{content:"";position:absolute;left:50%;top:-23px;height:22px;border-left:2px dotted var(--ink-3)}
+.registry .lh .num{--c:var(--ink-2);border-radius:10px}
+.registry .chips{justify-content:flex-start;margin-top:12px}
+.loops-table td:first-child{white-space:nowrap}
+.loops-table td:last-child{white-space:nowrap}
+.loops-table .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.insight{margin-top:22px;padding:18px 22px;border-left:3px solid var(--l2);background:var(--l2-soft);border-radius:0 12px 12px 0}
+.insight p{margin:.3em 0;font-family:var(--serif);font-size:1.08rem}
+@media (max-width:760px){
+  .agents2{grid-template-columns:1fr}.bidir{grid-auto-flow:column;gap:8px;justify-content:center}
+  .fork{grid-template-columns:1fr}
+  .lh{grid-template-columns:auto 1fr}.lh .pill{grid-column:2;justify-self:start;margin-top:4px}
+  .loop{padding:16px 14px 14px}.loop.l2,.loop.l1{margin-top:12px}
+}
+
+/* energy flow, one 10s pass: proof → Lean + R/Python → repair cycle → Loop 1 → feedback →
+   Literature ⇄ Conjectures → Loop 2 → Generalization → restart → Loop 3 → ledger.
+   Each element sets --d, the moment the energy reaches it. */
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+.loop::after{content:"";position:absolute;inset:-2.5px;border-radius:inherit;padding:3.5px;pointer-events:none;opacity:0;
+  background:conic-gradient(from var(--a),transparent 0 66%,color-mix(in srgb,var(--hot) 30%,transparent) 80%,var(--hot) 94%,#fff 98.5%,transparent 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  filter:drop-shadow(0 0 7px var(--hot)) drop-shadow(0 0 2px var(--hot));animation:comet 10s linear infinite;animation-delay:var(--d)}
+.loop.l1{--d:1.5s}.loop.l2{--d:4.3s}.loop.l3{--d:6.9s}
+@keyframes comet{0%{--a:0deg;opacity:0}1%{opacity:1}18%{opacity:1}20%{--a:360deg;opacity:0}100%{--a:360deg;opacity:0}}
+.loop>.lh .num{animation:numglow 10s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes numglow{0%,100%{box-shadow:0 0 0 0 transparent}4%,15%{box-shadow:0 0 0 5px color-mix(in srgb,var(--hot) 22%,transparent),0 0 14px var(--hot)}20%{box-shadow:0 0 0 0 transparent}}
+/* boxes light up when the energy arrives */
+.e{animation:hit 10s ease-out infinite;animation-delay:var(--d,0s)}
+@keyframes hit{0%,100%{box-shadow:none;border-color:var(--line)}
+  1%{border-color:var(--hot);box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 45%,transparent),0 0 22px color-mix(in srgb,var(--hot) 40%,transparent)}
+  9%{border-color:var(--line);box-shadow:none}}
+.cycle i.e{animation-name:hitchip}
+@keyframes hitchip{0%,100%{border-color:color-mix(in srgb,var(--c) 30%,var(--line));box-shadow:none}1%{border-color:var(--hot);box-shadow:0 0 12px color-mix(in srgb,var(--hot) 55%,transparent)}6%{border-color:color-mix(in srgb,var(--c) 30%,var(--line));box-shadow:none}}
+.chips em.e{animation-name:hitem}
+@keyframes hitem{0%,100%{background:var(--sunk);box-shadow:none}1%{background:color-mix(in srgb,var(--hot) 22%,var(--sunk));box-shadow:0 0 10px color-mix(in srgb,var(--hot) 45%,transparent)}7%{background:var(--sunk);box-shadow:none}}
+/* arrows flash as the energy passes */
+.zap{display:inline-grid;color:var(--hot,var(--c));animation:zap 10s ease-out infinite;animation-delay:var(--d,0s)}
+@keyframes zap{0%,100%{transform:scale(1);filter:none}2%{transform:scale(1.5);filter:drop-shadow(0 0 7px currentColor)}7%{transform:scale(1);filter:none}}
+.bidir svg{animation:swap 1.4s ease-in-out infinite alternate}
+@keyframes swap{from{transform:translateX(-3px)}to{transform:translateX(3px)}}
+.registry{--hot:var(--l1-hot)}
+.registry::before{animation:wire 10s linear infinite}
+@keyframes wire{0%,88%,100%{border-left-color:var(--ink-3);filter:none}89%,94%{border-left-color:var(--l1-hot);filter:drop-shadow(0 0 4px var(--l1-hot))}}
+.registry.e{animation-name:hitledger}
+@keyframes hitledger{0%,100%{box-shadow:var(--shadow)}1%,5%{box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 55%,transparent),0 0 26px color-mix(in srgb,var(--hot) 35%,transparent)}10%{box-shadow:var(--shadow)}}
+@media (prefers-reduced-motion: reduce){.loop::after,.loop>.lh .num,.e,.zap,.down.flow::before,.registry::before,.bidir svg{animation:none}.loop::after{opacity:0}}
+
+/* ---- arrows as energy conduits ---- */
+.conduit{position:relative;height:30px;display:grid;place-items:center;--hot:var(--l1-hot)}
+.conduit .stream{position:absolute;left:50%;top:0;bottom:7px;width:2px;margin-left:-1px;border-radius:2px;
+  background:color-mix(in srgb,var(--hot) 18%,transparent)}
+.conduit .stream::before{content:"";position:absolute;inset:0;border-radius:2px;
+  background:repeating-linear-gradient(to bottom,transparent 0 5px,var(--hot) 5px 9px);background-size:100% 14px;
+  -webkit-mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);
+  filter:drop-shadow(0 0 3px var(--hot));animation:flowy .7s linear infinite}
+.conduit .stream::after{content:"";position:absolute;left:-3px;width:8px;height:14px;top:-14px;border-radius:6px;opacity:0;
+  background:radial-gradient(closest-side,#fff,var(--hot) 55%,transparent);filter:drop-shadow(0 0 6px var(--hot));
+  animation:burst-y 10s linear infinite;animation-delay:var(--d,0s)}
+.conduit .head{position:absolute;bottom:0;left:50%;width:9px;height:9px;margin-left:-4.5px;border-right:2px solid var(--hot);border-bottom:2px solid var(--hot);
+  transform:translateY(-3px) rotate(45deg);filter:drop-shadow(0 0 3px var(--hot));animation:headpulse 1.4s ease-in-out infinite}
+@keyframes flowy{to{background-position:0 14px}}
+@keyframes burst-y{0%{top:-14px;opacity:0}.5%{opacity:1}3%{top:100%;opacity:0}100%{opacity:0}}
+@keyframes headpulse{50%{transform:translateY(0) rotate(45deg);opacity:.55}}
+.hstream{position:relative;display:inline-block;width:24px;height:2px;border-radius:2px;margin-inline:2px;
+  background:repeating-linear-gradient(to right,transparent 0 3px,var(--hot) 3px 7px);background-size:10px 100%;
+  filter:drop-shadow(0 0 2px var(--hot));animation:flowx .6s linear infinite}
+.hstream::after{content:"";position:absolute;right:-2px;top:-3px;width:6px;height:6px;border-right:2px solid var(--hot);border-top:2px solid var(--hot);transform:rotate(45deg)}
+@keyframes flowx{to{background-position:10px 0}}
+.xfer{position:relative;display:grid;gap:7px;width:56px;padding:4px 0}
+.xfer i{position:relative;display:block;height:2px;border-radius:2px;background-size:12px 100%;filter:drop-shadow(0 0 3px var(--hot))}
+.xfer i.r{background-image:repeating-linear-gradient(to right,transparent 0 4px,var(--hot) 4px 8px);animation:flowx2 .7s linear infinite}
+.xfer i.l{background-image:repeating-linear-gradient(to right,transparent 0 4px,var(--hot) 4px 8px);animation:flowx2 .7s linear infinite reverse}
+.xfer i.r::after,.xfer i.l::after{content:"";position:absolute;top:-3px;width:6px;height:6px;border-top:2px solid var(--hot)}
+.xfer i.r::after{right:0;border-right:2px solid var(--hot);transform:rotate(45deg)}
+.xfer i.l::after{left:0;border-left:2px solid var(--hot);transform:rotate(-45deg)}
+.xfer::before{content:"";position:absolute;inset:-6px -4px;border-radius:10px;opacity:0;pointer-events:none;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--hot) 35%,transparent),transparent);animation:xglow 10s ease-out infinite;animation-delay:var(--d,0s)}
+@keyframes flowx2{to{background-position:12px 0}}
+@keyframes xglow{0%,100%{opacity:0}2%{opacity:1}9%{opacity:0}}
+.fb .zap svg{animation:spin 4s linear infinite}
+.beamtext{background:linear-gradient(90deg,var(--ink-2) 0 40%,var(--hot) 50%,var(--ink-2) 60% 100%);background-size:250% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:shimmer 3.2s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-150% 0}}
+.loop.l2>.fb{--hot:var(--l2-hot)}
+.registry::before{border-left:0;width:2px;margin-left:-1px;background:repeating-linear-gradient(to bottom,transparent 0 3px,var(--ink-3) 3px 6px);background-size:100% 9px;animation:flowy .8s linear infinite,wire 10s linear infinite}
+@keyframes wire{0%,88%,100%{filter:none}89%,94%{filter:drop-shadow(0 0 5px var(--l1-hot)) brightness(1.6)}}
+
+/* ---- hover: the innermost section under the pointer lights its border ---- */
+.loop,.node,.registry{transition:box-shadow .25s,border-color .25s,transform .25s}
+.loop:hover:not(:has(.loop:hover)){border-color:var(--hot);
+  box-shadow:0 0 0 1px var(--hot),0 0 26px color-mix(in srgb,var(--hot) 38%,transparent),inset 0 0 36px color-mix(in srgb,var(--hot) 7%,transparent)}
+.loop:hover:not(:has(.loop:hover))::after{animation:orbit 2.6s linear infinite;opacity:1}
+@keyframes orbit{to{--a:360deg}}
+.node{position:relative;--rest-shadow:none;--rest-border:var(--line)}
+.node.ghost{--rest-border:var(--line)}
+.node:hover{--rest-shadow:0 0 0 1px var(--hot),0 0 22px color-mix(in srgb,var(--hot) 35%,transparent);--rest-border:var(--hot);transform:translateY(-2px)}
+.node{box-shadow:var(--rest-shadow);border-color:var(--rest-border)}
+.registry:hover{border-color:var(--hot)}
+.registry{--rest-shadow:var(--shadow)}
+.registry:hover{--rest-shadow:0 0 0 1px var(--hot),0 0 28px color-mix(in srgb,var(--hot) 35%,transparent)}
+.registry{box-shadow:var(--rest-shadow)}
+/* hit keyframes end on the resting values, so hover still shows between flashes */
+@keyframes hit{0%,100%{box-shadow:var(--rest-shadow);border-color:var(--rest-border)}
+  1%{border-color:var(--hot);box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 45%,transparent),0 0 22px color-mix(in srgb,var(--hot) 40%,transparent)}
+  9%{box-shadow:var(--rest-shadow);border-color:var(--rest-border)}}
+@keyframes hitledger{0%,100%{box-shadow:var(--rest-shadow)}1%,5%{box-shadow:0 0 0 2px color-mix(in srgb,var(--hot) 55%,transparent),0 0 26px color-mix(in srgb,var(--hot) 35%,transparent)}10%{box-shadow:var(--rest-shadow)}}
+
+/* ---- extras: cursor glow, ripple on arrival, reveal on scroll ---- */
+.loop::before,.node::before,.registry>.glowpt{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--hot) 13%,transparent),transparent 70%)}
+.loop:hover:not(:has(.loop:hover))::before,.node:hover::before{opacity:1}
+.node.e::after{content:"";position:absolute;inset:-1px;border-radius:inherit;border:2px solid var(--hot);pointer-events:none;opacity:0;
+  animation:ripple 10s ease-out infinite;animation-delay:var(--d,0s)}
+@keyframes ripple{0%{opacity:.8;transform:scale(1)}5%{opacity:0;transform:scale(1.06,1.25)}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){
+  .conduit .stream::before,.conduit .stream::after,.conduit .head,.hstream,.xfer i,.xfer::before,.fb .zap svg,.beamtext,.registry::before,.node.e::after{animation:none}
+  .beamtext{color:var(--ink-2);background:none}
+  .loop:hover:not(:has(.loop:hover))::after{animation:none;opacity:0}
+  #loop-map *{transition:none!important;opacity:1!important;transform:none!important}}
+
+/* scroll progress in the three loop colors */
+nav.top .progress{position:absolute;left:0;right:0;bottom:-1px;height:2px;transform-origin:0 50%;transform:scaleX(var(--p,0));
+  background:linear-gradient(90deg,var(--l1-hot),var(--l2-hot),var(--l3-hot));box-shadow:0 0 8px color-mix(in srgb,var(--l2-hot) 60%,transparent)}
+nav.top .links a{position:relative}
+nav.top .links a::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:2px;background:var(--accent);
+  transform:scaleX(0);transition:transform .3s ease;box-shadow:0 0 6px var(--accent)}
+nav.top .links a:hover::after,nav.top .links a[aria-current]::after{transform:scaleX(1)}
+nav.top .links a[aria-current]{color:var(--ink)}
+/* hero: drifting light, underline, button sweep */
+.hero{position:relative;isolation:isolate}
+.aurora{position:absolute;inset:-20% -10% auto;height:140%;z-index:-1;pointer-events:none;opacity:.55;filter:blur(40px);
+  background:radial-gradient(30% 35% at 20% 30%,color-mix(in srgb,var(--l2-hot) 22%,transparent),transparent 70%),
+             radial-gradient(28% 32% at 80% 25%,color-mix(in srgb,var(--l3-hot) 18%,transparent),transparent 70%),
+             radial-gradient(26% 30% at 60% 75%,color-mix(in srgb,var(--l1-hot) 14%,transparent),transparent 70%);
+  animation:drift 18s ease-in-out infinite alternate}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:radial-gradient(color-mix(in srgb,var(--ink-3) 40%,transparent) 1px,transparent 1.2px);background-size:22px 22px;
+  -webkit-mask:radial-gradient(70% 60% at 50% 40%,#000,transparent);mask:radial-gradient(70% 60% at 50% 40%,#000,transparent)}
+@keyframes drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(3%,2%,0) scale(1.06)}100%{transform:translate3d(-3%,-1%,0) scale(1.02)}}
+.hero h1 em{background:linear-gradient(90deg,var(--l2-hot),var(--l3-hot)) left 92%/0% 3px no-repeat;animation:underline 1.2s .5s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes underline{to{background-size:100% 3px}}
+.btn{position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary:hover{box-shadow:0 6px 22px color-mix(in srgb,var(--accent) 40%,transparent)}
+.btn.primary::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;transform:skewX(-20deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
+.btn.primary:hover::after{animation:sweep .8s ease}
+@keyframes sweep{to{left:130%}}
+.btn.ghost:hover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 16px color-mix(in srgb,var(--accent) 25%,transparent)}
+/* hero audit card plays once: steps arrive, a red scan finds step 2, the verdict pops */
+.audit .step{animation:stepin .5s both}
+.audit .step:nth-of-type(1){animation-delay:.35s}.audit .step:nth-of-type(2){animation-delay:.7s}.audit .step:nth-of-type(3){animation-delay:1.9s}
+@keyframes stepin{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.audit .step.bad{position:relative;overflow:hidden;animation:stepin .5s .7s both,badflash 1s 1.1s both}
+@keyframes badflash{0%{background:transparent}100%{background:var(--bad-soft)}}
+.audit .step.bad::before{content:"";position:absolute;top:0;bottom:0;left:-30%;width:30%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--bad) 30%,transparent),transparent);animation:scan 1s 1.05s ease-in-out both}
+@keyframes scan{from{left:-30%}to{left:110%}}
+.audit .step.bad::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--bad);animation:edge 2.4s 2.2s ease-in-out infinite;opacity:.0}
+@keyframes edge{0%,100%{opacity:.25}50%{opacity:1;box-shadow:0 0 10px var(--bad)}}
+.audit .why{animation:stepin .5s 1.6s both}
+.audit .verdict .tag{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.audit .verdict .tag:nth-child(1){animation-delay:2.4s}.audit .verdict .tag:nth-child(2){animation-delay:2.6s}.audit .verdict .tag:nth-child(3){animation-delay:2.8s}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.audit{transition:transform .3s,box-shadow .3s}
+.audit:hover{transform:translateY(-3px);box-shadow:0 10px 36px color-mix(in srgb,var(--accent) 18%,transparent)}
+/* pipelines: energy runs along the steps */
+.pipe .st{transition:transform .25s,box-shadow .25s,border-color .25s;overflow:hidden}
+.pipe .st::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;transform:scaleX(0);transform-origin:0 50%;
+  background:linear-gradient(90deg,var(--l1-hot),var(--l2-hot));box-shadow:0 0 8px var(--l2-hot);animation:runstep 6s ease-in-out infinite}
+.pipe .st:nth-child(2)::after{animation-delay:.5s}.pipe .st:nth-child(3)::after{animation-delay:1s}
+.pipe .st:nth-child(4)::after{animation-delay:1.5s}.pipe .st:nth-child(5)::after{animation-delay:2s}.pipe .st:nth-child(6)::after{animation-delay:2.5s}
+@keyframes runstep{0%{transform:scaleX(0);opacity:1}8%{transform:scaleX(1);opacity:1}16%{transform:scaleX(1);opacity:0}100%{transform:scaleX(1);opacity:0}}
+.pipe .st:hover{transform:translateY(-3px);z-index:1;border-color:var(--accent);box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 20%,transparent)}
+/* cards: glow that follows the cursor */
+.card{position:relative}
+.card.fx::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+  background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--accent) 9%,transparent),transparent 70%)}
+.card.fx:hover::before{opacity:1}
+.card.fx{transition:border-color .3s,box-shadow .3s}
+.card.fx:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.theorem p:last-child .katex:last-child,.qed{display:inline-block}
+/* tables: highlight the row under the pointer */
+.lemmas tr{transition:background .2s}
+.lemmas tr:not(:first-child):hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.lemmas tr:not(:first-child):hover td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+/* checks pop in when revealed; PASS glows */
+.checks li::before{transition:transform .45s cubic-bezier(.2,1.6,.4,1);transition-delay:calc(var(--i,0)*90ms)}
+.checks.arrive li::before{animation:pop .45s both;animation-delay:calc(var(--i,0)*90ms)}
+.out .pass{text-shadow:0 0 10px color-mix(in srgb,var(--ok) 60%,transparent);animation:passglow 2.6s ease-in-out infinite}
+@keyframes passglow{50%{text-shadow:0 0 2px transparent}}
+/* example tabs */
+.tabs button{transition:background .2s,color .2s}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{box-shadow:inset 0 2px 0 var(--accent)}
+.benchmark:not([hidden]){animation:panelin .4s ease both}
+@keyframes panelin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* stats */
+.stat{transition:transform .25s,box-shadow .25s}
+.stat:hover{transform:translateY(-3px);box-shadow:0 8px 26px color-mix(in srgb,var(--accent) 18%,transparent)}
+.stat b{font-variant-numeric:tabular-nums}
+/* copy button */
+.copy button{transition:background .2s,color .2s,border-color .2s}
+.copy button.done{background:var(--ok-soft);color:var(--ok);border-color:var(--ok);animation:pop .35s ease}
+/* demo GIFs tilt toward the cursor */
+.demo figure{perspective:900px}
+.demo img{transition:transform .25s ease,box-shadow .25s}
+.demo figure:hover img{box-shadow:0 14px 40px color-mix(in srgb,var(--accent) 22%,transparent)}
+
+.map-wrap{max-width:1350px;margin:auto;padding-inline:clamp(18px,5vw,68px)}
+#loop-map{padding-bottom:16px}
+#loop-map summary{padding-block:22px 8px}
+#loop-map p{color:var(--ink-2)}
+#loop-map .tablebox{margin-top:24px}
+.loop-diagram{grid-template-columns:minmax(0,1fr)}
+.loop-diagram *,.two>*,.found>*{min-width:0}
+.loop-diagram .pill{white-space:normal}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.demo{margin-top:34px}
+.demo img{width:100%;height:auto;display:block;border-radius:14px;border:1px solid var(--line)}
+.demo figcaption{margin-top:16px}
+.chapter .found h3{font-size:1.45rem}
+#why .audit{align-self:start}
+#how .tag.neutral,#demo .tag.neutral{color:var(--ink-2)}
+.chapter .checks{color:var(--ink-2);margin-top:0}
+.chapter .checks li:nth-child(2){--i:1}
+.chapter .checks li:nth-child(3){--i:2}
+.chapter .checks li:nth-child(4){--i:3}
+.chapter .checks li:nth-child(5){--i:4}
+.chapter .checks span{min-width:0}
+.chapter .theorem p,.chapter .theorem li{color:var(--ink-2);font-size:1.06rem}
+#demo .lemmas code{white-space:normal}
+@media(min-width:901px){
+  nav.top .links{gap:clamp(12px,1.65vw,26px)}
+}
+@media(min-width:901px) and (max-width:1120px){
+  nav.top .links{gap:12px}
+  nav.top .links a{font-size:.8rem}
+  nav.top .brand{font-size:1.07rem}
+  nav.top .repo span{display:none}
+}
+@media(max-width:820px){
+  .two{grid-template-columns:minmax(0,1fr)}
+  .theorem,.benchmark,.registry{padding:14px}
+  .theorem ol{padding-left:22px}
+  .tabs button{padding:9px;font-size:.85rem;border-radius:8px;border-bottom:1px solid var(--line)}
+  .tabs{margin-bottom:12px}
+  .benchmark{border-radius:12px}
+}
+@media(max-width:440px){
+  .loop{padding:12px 8px}
+  .lh{gap:4px 9px}
+  .node{padding:10px}
+  .node b{flex-wrap:wrap}
+  .lh .pill{grid-column:1/-1}
+  .loop-diagram .lh .num{margin-left:4px}
+  .pipe .st{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .aurora,.hero h1 em,.audit *,.audit *::after,.audit *::before,.pipe .st::after,.out .pass,.benchmark,.copy button.done,.start::after,.checks li::before{animation:none!important}
+  .audit .step.bad::before,.pipe .st::after{opacity:0}
+  .hero h1 em{background-size:100% 3px}
+  .demo img{transform:none!important}
+}
