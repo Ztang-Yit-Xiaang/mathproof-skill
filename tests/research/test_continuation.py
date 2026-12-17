@@ -45,7 +45,7 @@ class ContinuationTests(unittest.TestCase):
         for change in ({"errors": []}, {"errors": [error]}, {"errors": [GOAL, error]},
                        {"errors": [dict(GOAL, message="unsolved goals")]},
                        {"errors": [dict(GOAL, message="x"*710 + "⊢ True")]},
-                       {"goals": [{"goal": "⊢ True"}]}, {"environment_error": "timeout"}):
+                       {"goals": [{"goal": "⊢ True"}]}, {"environment_error": "timeout at ⊢ True"}):
             self.assertFalse(pilot.unfinished(dict(good, report=dict(REPORT, **change))))
         for outcome in ("clean", "reused", "environment-error"):
             self.assertFalse(pilot.unfinished(dict(good, outcome=outcome)))
@@ -101,6 +101,12 @@ class ContinuationTests(unittest.TestCase):
                 self.assertTrue(content.decode().endswith(ending))
                 with self.assertRaisesRegex(ValueError, "row mismatch"):
                     pilot_verify.verify_row(*args, dict(row, prefix="aesop"), set())
+                # Change only the interpretation during replay. All digests and
+                # worker receipts still match, so the decision must be rechecked.
+                with patch.object(pilot, "unfinished", return_value=False), \
+                        self.assertRaisesRegex(ValueError, "incorrect partial feedback"):
+                    pilot_verify.verify_row(*args, row, set())
+
                 ledger = Ledger(folder / "ledger")
                 report_hash = next(e["data"]["report_hash"] for e in ledger.read() if e["kind"] == "failed_route")
                 fetch = Ledger.get_artifact

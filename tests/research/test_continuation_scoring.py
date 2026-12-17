@@ -106,7 +106,9 @@ class ContinuationScoringTests(unittest.TestCase):
 
     def test_rejects_invalid_pairs_and_unexpected_sources(self):
         a, b = self.restart, self.cont
-        for rows in ([b], [a, b, a], [dict(a, arm="baseline"), b]):
+        for rows in ([b], [a, b, a], [dict(a, arm="baseline"), b],
+                     [a, dict(b, prefix="omega")], [dict(a, prefix="simp_all"), b],
+                     [dict(a, partial="sorry"), b], [dict(a, draft=key("synthetic")), b]):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 score(rows, self.checks)
         with self.assertRaises(ValueError):
