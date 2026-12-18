@@ -83,12 +83,23 @@ class GoalWorkerTests(unittest.TestCase):
                         pilot_verify.verify_row(*args, {**row, **change}, set())
                 ledger = Ledger(folder / "ledger")
                 events = ledger.read()
+                raw = json.loads((folder / "raw.json").read_text())
+                # Even if the edited raw copy agrees with its transcript,
+                # recompute the decision on the independently recorded prefix.
+                receipt = next(e for e in reversed(events) if e["kind"] == "agent_run")
+                reply = raw["outputs"][2]
+                reply["choice"]["proposed"] = "ring"
+                receipt["data"]["transcript_ref"] = ledger.put_artifact(pilot.encode(reply).encode())
+                with self.assertRaisesRegex(ValueError, "wrong tactic choice"):
+                    pilot_verify.receipt_data(pilot.Trial(*args[1:5], ledger, config), raw, events, set())
+                events = ledger.read()
                 proof_event = next(e for e in reversed(events) if e["kind"] == "informal_proof")
                 proof_event["data"]["choice"]["proposed"] = "ring"
                 raw = json.loads((folder / "raw.json").read_text())
                 with self.assertRaises(ValueError):
                     pilot_verify.receipt_data(pilot.Trial(*args[1:5], ledger, config), raw, events, set())
             self.assertEqual(jobs[:3], jobs[3:])
+            self.assertIn("Keep the draft tactic.", jobs[2]["prompt"])
             self.assertEqual(len(matches[0]), 64)
             self.assertEqual(matches[0], matches[1])
 
@@ -114,7 +125,8 @@ class GoalWorkerTests(unittest.TestCase):
             ledger = Ledger(folder / "ledger")
             original = ledger.read()
             stop = original[-1]
-            for used, floor_seconds in ((-1, None), (481, None), (481, 481), (0, 0), (True, True)):
+            for used, floor_seconds in ((-1, None), (481, None), (481, 481), (0, 0),
+                                        (True, True), (row["seconds"] + 1, row["seconds"] + 1)):
                 data = dict(stop["data"], budget=dict(stop["data"]["budget"], seconds_used=used))
                 if floor_seconds is not None:
                     data["wall_floor"] = floor_seconds
@@ -127,6 +139,38 @@ class GoalWorkerTests(unittest.TestCase):
                 self.assertTrue(ledger.verify().ok)
                 with self.subTest(used=used, floor=floor_seconds), self.assertRaises(ValueError):
                     pilot_verify.verify_row(*args, row, set())
+
+    def test_paired_proposals_reach_the_gate_via_the_receipts(self):
+        # Exercise the handoff from worker transcripts to nominated original
+        # declarations. The mock supplies only the registered design and Lean.
+        from types import SimpleNamespace
+
+        with fixture.FormalPilotTests().workers() as (tmp, config, requests, _):
+            case = dict(fixture.CASE, claim=fixture.CASE["claim"] + " := by")
+            item = dict(name=case["id"], theorem=case["claim"], prop=floor.source.proposition("toy", case["claim"]), stratum="other")
+            jobs = [(case, 58, arm) for arm in pilot.GOAL_ARMS]
+            args = SimpleNamespace(run=Path(tmp), pin=key("plan"))
+            unfinished = dict(REPORT, errors=[dict(GOAL, message="⊢ 2 + 3 = 5")])
+            lean_try.try_file.side_effect = [unfinished, dict(REPORT, errors=[])] * 2
+            rows = []
+            for case, seed, arm in jobs:
+                path = args.run / f"toy-58-{arm}"
+                row = pilot.trajectory(path, case, item["prop"], arm, seed, config, pilot.WALL)
+                rows.append(row)
+                floor.write_new(path / "row.json", row)
+            file = args.run / "complete.json"
+            floor.write_new(file, dict(plan=args.pin, rows=rows, seconds=sum(r["seconds"] for r in rows)))
+            args.receipt = pilot.digest(file.read_bytes())
+            with patch.object(floor, "pinned", return_value=({}, config, jobs, {"toy": item})):
+                _, proofs, attempts = floor.replay(args)
+            self.assertEqual(len(proofs), 2)
+            expected_key = key(json.dumps([[key(pilot.encode(r)) for r in requests[:3]], "omega"]))
+            for attempt, route in zip(attempts, ("omega", "norm_num"), strict=True):
+                self.assertEqual(attempt["pair_key"], expected_key)
+                self.assertEqual(attempt["choice"]["route"], route)
+                _, source = proofs[attempt["candidate"]]
+                self.assertIn(f"  all_goals {route}\n".encode(), source)
+            self.assertEqual(score(*attempts)["matched"], ["toy"])
 
     def test_failed_extension_uses_actual_tactic_in_diagnostic(self):
         with fixture.FormalPilotTests().workers() as (tmp, config, _, _):
