@@ -63,8 +63,9 @@ def verify_feedback(trial, interval, output, stage, ctx):
     report = json.loads(ledger.get_artifact(route["report_hash"]))
     record = statement.load(ledger, trial.claim)
     header = statement.solution_prefix(record, "claim").decode()
-    prefix = pilot.partial_route(trial.outputs) if stage == 2 and trial.arm == "continue" else None
-    expected_source = pilot.feedback_source(header, output["answer"], prefix)
+    prefix = pilot.partial_route(trial.outputs) if stage == 2 and trial.arm != "restart" else None
+    action = pilot.executed(output["answer"], output.get("choice"))
+    expected_source = pilot.feedback_source(header, action, prefix)
     require(report["source_hash"] == route["artifact"] == pilot.digest(expected_source.encode()),
             "wrong failed draft or revision")
     result = dict(outcome="failed", report=report)
@@ -117,7 +118,15 @@ def receipt_data(trial, raw, events, seen):
                     require(len(proofs) == 1 and proofs[0]["author_context"] == ctx
                             and all(proofs[0].get(k) == result[k] for k in ("source", "answer", "feedback")),
                             "formal proof feedback mismatch")
-                if trial.arm in pilot.REVISION_ARMS:
+                if trial.arm in pilot.PARTIAL_ARMS:
+                    choice = None
+                    if stage == 2 and trial.arm in pilot.CHOICE_ARMS:
+                        prefix = pilot.partial_route(trial.outputs)
+                        if prefix is not None:
+                            choice = pilot.decision(trial.arm, prefix, result["answer"]["route"],
+                                                    trial.outputs[0]["feedback"]["detail"])
+                    require(result.get("choice") == choice and
+                            (stage == 1 or proofs[0].get("choice") == choice), "wrong tactic choice")
                     verify_feedback(trial, interval, result, stage, ctx)
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
@@ -132,7 +141,7 @@ def receipt_data(trial, raw, events, seen):
 
 
 def verify_row(folder, case, target, arm, seed, config, row, seen):
-    from mathproof_core import obligations, replay, statement
+    from mathproof_core import budget, obligations, replay, statement
     from mathproof_core.ledger import Ledger
 
     ledger = Ledger(folder / "ledger")
@@ -157,6 +166,14 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     require(type(elapsed) in (int, float) and math.isfinite(elapsed) and elapsed + 0.001 >= spent,
             "invalid duration")
     if not case["proof_steps"]:
+        # The scheduler's clock covers the workers and sits inside the outer
+        # trial clock. Retain honest late trials as misses, including on replay.
+        stop = events[-1]["data"]
+        used = stop.get("wall_floor")
+        require(type(used) in (int, float) and 0 <= spent <= used <= elapsed + .001
+                and (used <= pilot.WALL or not row["within_budget"])
+                and pilot.encode(stop["budget"]) == pilot.encode(budget.state(ledger)),
+                "inconsistent terminal budget")
         limits = [e["data"] for e in events if e["kind"] == "budget"]
         require(len(limits) == 1 and limits[0]["attempts"] == pilot.MAX_RUNS
                 and limits[0]["wall_seconds"] == pilot.WALL, "invalid formal budget")
@@ -170,7 +187,8 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     for stage in stages:
         output = trial.outputs[stage]
         prefix = row.get("prefix") if stage == 2 else None
-        decl, source = source_for(record, output["answer"], len(case["proof_steps"]), prefix)
+        action = pilot.executed(output["answer"], row.get("choice") if stage == 2 else None)
+        decl, source = source_for(record, action, len(case["proof_steps"]), prefix)
         require(source == ledger.get_artifact(output["source"]), "different proof source")
         if stage == 2 and row["candidate"]:
             return decl, source
