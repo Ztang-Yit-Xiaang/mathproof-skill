@@ -6,7 +6,7 @@ The [proof-floor runner](../scripts/proof_floor.py) compares two ways to choose 
 
 Use the validation split from [miniF2F-v2s at the pinned revision](https://github.com/roozbeh-mohit/miniF2F_v2/tree/905eca84f37cf38a49ec54f0f03e7bf99b510168). The [paper by Ospanov, Farnia and Yousefzadeh](https://arxiv.org/abs/2511.03108) describes the dataset. The upstream [license](https://github.com/roozbeh-mohit/miniF2F_v2/blob/905eca84f37cf38a49ec54f0f03e7bf99b510168/LICENSE) is Apache-2.0. The runner requires the exact JSONL digest before it selects any statement. The repository's tests use synthetic data.
 
-The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. A declaration may end in a single placeholder proof line. The sampler removes that exact suffix and applies the legacy sum notation update described below. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
+The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. A declaration may end in a single placeholder after `:= by`, either inline or on an indented line. The sampler removes that exact suffix and applies the legacy sum notation update described below. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
 
 | Rule | Both arms |
 |---|---|
@@ -64,6 +64,20 @@ The **fixed** arm executes any proposal different from the prefix. For an immedi
 Balance the order as above with the salt `BM-003/fallback/v1/`. A matched pair requires the same prefix, request hashes and proposal. Compare the **executed** tactics, since the two rules can choose the same fallback. Report agreements and changes separately. `guidance_met` requires a guided-only checked win on a matched change and zero fixed-only wins over the whole block. For multiple blocks, freeze all plans before generation, report the pooled counts with the same rule and keep every pair in the denominator.
 
 For compatibility with Lean 4.35, the sampler updates the separator in simple legacy sums such as `∑ k in S, k` to `∑ k ∈ S, k` before building either view. Keep the pinned input alongside the migrated declaration and disclose any affected targets. Padding after `:= by` is ignored only when extracting the ledger type. The checker still checks the declaration and its binding.
+
+## Does menu order influence the first tactic?
+
+Use `--experiment menu` for all four commands below and run two consecutive fresh blocks. Freeze both plans before starting either block. Use separate paths for each plan, trial directory and check directory. The two blocks together give eight targets in each stratum.
+
+The fixed arm uses the original order throughout. The balanced arm permutes the eight tactics in **both** the opening prompt and the response schema. All other settings, including “Choose the first tactic,” stay the same. Both arms restore canonical order for the challenge and revision, use the fixed continuation rule and keep checked drafts. Later prompts can differ as a result of the first answer and its Lean feedback.
+
+The assignment uses a Williams design. In each stratum across the two blocks, every tactic occupies every position once and immediately precedes each other tactic once. One row reproduces the fixed order, giving three same-menu controls in the 24 pairs. Each block alone is only half of this design.
+
+1. Within each block and stratum, sort names by SHA-256 of UTF-8 `BM-003/menu-row/v1/` plus name. With zero-based rank `r` and stratum index `g`, set `k = (4 * (block % 2) + 2 * g + r) % 8`.
+2. Use `W = [0, 1, 7, 2, 6, 3, 5, 4]`. For each value `v` in W, take the canonical tactic at index `W.index((v + k) % 8)`. The resulting menu is pinned in the plan.
+3. Separately, run the balanced arm first on the two lowest hashes using the `BM-003/menu/v1/` salt in each group.
+
+The gate reports first-choice counts by position in `positions`, starting with position one. Inspect `reordered`, `changed_openings` and `missing_openings` alongside proof outcomes. Report the pooled net gain on all 24 targets, with a two-target pilot threshold. Report same-menu controls and the 21 reordered cases separately. A position change alone earns no credit. This design measures the prompt and schema together and cannot isolate either effect.
 
 ## Run locally
 

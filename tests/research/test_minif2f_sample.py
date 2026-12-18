@@ -91,6 +91,16 @@ class SampleTests(unittest.TestCase):
         self.assertEqual(row["theorem"], theorem.replace(" i in ", " i ∈ "))
         self.assertEqual(row["prop"], "∀ (s : Finset ℕ), (∑ i ∈ s, i) = (∑ j ∈ s, j)")
 
+    def test_inline_placeholder_never_reaches_the_model(self):
+        name = self.rows[0]["name"]
+        declaration = f"theorem {name} : True := by"
+        self.rows[0]["formal_statement"] = declaration + " sorry"
+        self.assertEqual(sample(self.rows)[0]["theorem"], declaration)
+        for extra in (" sorry sorry", " sorry\n  sorry", " trivial", " sorry -- note"):
+            self.rows[0]["formal_statement"] = declaration + extra
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                sample(self.rows)
+
     def test_malformed_declarations(self):
         for decl in (
             "theorem wrong : True := by",
