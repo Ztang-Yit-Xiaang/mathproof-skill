@@ -43,6 +43,18 @@ Each arm gets one revision. The retained prefix always comes from that trial’s
 
 The gate reports wins from the perspective of continuation. `extension_wins` lists targets won by a checked extension where both arms had the same partial tactic. `continuation_met` requires one or more such wins and zero restart-only wins. The original two-target net margin remains a secondary comparison. Report total trials, matched opportunities, attempts, completions, losses and costs separately. A sample with no qualifying drafts cannot estimate the success rate of extensions.
 
+## Choosing from the remaining goals
+
+Use `--experiment goals` on every command. This compares two continuation policies. Both use the same Loop 1 challenger and keep verified drafts. Both request one tactic on a qualifying partial draft. A failed tactic or environment error never supplies a prefix. On a completed draft that does not qualify, the two arms use the same ordinary revision policy.
+
+- **Free** runs the proposed menu tactic.
+- **Guided** selects `norm_num` for a visible numeric relation unless the prefix was already `norm_num`. This conservative text filter requires one goal marker, an ASCII digit on each side, only numeric-expression characters or simple type annotations, a single relation on the last line and fewer than 700 characters of feedback.
+- For other goals the guided arm accepts a new proposal. If the model repeats the prefix, use `omega` for a relation in an apparent natural or integer context, `nlinarith` for other single relations and `grind` otherwise. A fallback that would still repeat the prefix changes to `grind` or, after `grind`, to `simp_all`.
+
+Repeating a tactic can be useful. The policy treats repetition as a possible stall. Text classification has no proof authority. The worker transcript keeps the model's original answer. On completed partial revisions, `choice` records the proposal, executed route and rule. The completion row's `answer` is the executed action. Replay recomputes the choice from the original draft feedback, checks the proof source and verifies the closing budget against the worker and trial timers.
+
+Within each stratum the two names with the lowest SHA-256 of UTF-8 `BM-003/goals/v1/` followed by the name run guided first. A matched opportunity requires the same prefix, the same three request hashes and the same proposed tactic. The gate reports `matched`, `changed_choices` and `guided_wins` as target lists. The pilot flag `guidance_met` requires a checked guided-only win on a matched change and no free-only wins anywhere in the sample. The primary denominator still includes every pair. An empty list of changed choices leaves the effect of the rule unmeasured.
+
 ## Run locally
 
 Use a separate built copy of the repository's pinned Lean project. Start from the repository root with Python 3.12 and local Ollama available. Keep the downloaded corpus, outputs and ledgers outside Git. The commands below use block 1 for the follow-up. Keep the same block for every command. The script refuses a different local model digest. Inspect the upstream formal statements before allowing Lean to elaborate them.
