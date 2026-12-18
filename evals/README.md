@@ -1,6 +1,6 @@
 # Evaluation suite
 
-The [external Lean proof comparison](proof-floor.md) runs a matched model-plus-Lean baseline and Loop 1 on a pinned miniF2F-v2s validation sample. It retains the latest locally checked proof of each original statement and compares against final-only selection on the same attempts.
+The [external Lean proof comparison](proof-floor.md) runs a matched model-plus-Lean baseline and Loop 1 on a pinned miniF2F-v2s validation sample. It retains the latest locally checked proof of each original statement and compares against final-only selection on the same attempts. A separate continuation experiment holds the challenger fixed and tests whether a second tactic should start over or finish the remaining goals.
 
 For the separate [finite proof audit](hard-audit.md), use the paired local runner. It checks first errors, missing conditions and proposed counterexamples with frozen labels. The original 22-case suite below is unchanged.
 

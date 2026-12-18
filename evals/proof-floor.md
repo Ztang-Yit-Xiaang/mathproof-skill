@@ -6,7 +6,7 @@ The [proof-floor runner](../scripts/proof_floor.py) compares two ways to choose 
 
 Use the validation split from [miniF2F-v2s at the pinned revision](https://github.com/roozbeh-mohit/miniF2F_v2/tree/905eca84f37cf38a49ec54f0f03e7bf99b510168). The [paper by Ospanov, Farnia and Yousefzadeh](https://arxiv.org/abs/2511.03108) describes the dataset. The upstream [license](https://github.com/roozbeh-mohit/miniF2F_v2/blob/905eca84f37cf38a49ec54f0f03e7bf99b510168/LICENSE) is Apache-2.0. The runner requires the exact JSONL digest before it selects any statement. The repository's tests use synthetic data.
 
-The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
+The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. A declaration may end in a single placeholder proof line. The sampler removes that exact suffix and preserves the theorem. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
 
 | Rule | Both arms |
 |---|---|
@@ -27,6 +27,21 @@ Each worker submits a tactic choice. A clean draft remains eligible if the revie
 The gate reconstructs each eligible source from its pinned statement and validated tactic. It checks each distinct source once, up to two sources per trial. A passing revision wins. If it fails, is missing or has no clean feedback, the passing draft survives. A failed draft cannot displace a passing revision. If neither passes, no proof is selected. A missing check, a wrong declaration or an unavailable checker cannot earn a pass. Checker infrastructure failure interrupts scoring, keeping the existing artifacts available for a new verification run.
 
 The two selectors share the same model responses, feedback and proof checks. The final-only control ignores the draft. Report the number and time of extra draft checks compared with checking revisions alone. Reusing a byte-identical result saves physical checking time and confers no credit on a trial that did not submit that proof.
+
+## Continuing a partial tactic
+
+Use `--experiment continuation` on **every** command from freeze through gate to compare two Loop 1 revision strategies. Choose a fresh block in advance. For example, `--block 2` selects ranks 9 through 12. Omitting the experiment flag selects the existing self-review versus challenger comparison. The plan binds the experiment, order and sample.
+
+Both new arms use a challenger and keep the latest checked proof. Each target has two independent trials with the same seeds and budgets. Within each stratum, sort the four names by the SHA-256 of UTF-8 `BM-003/continue/v1/` followed by the name. The lowest two try continuation first. The others try restart first. Generated worker identifiers are kept in the ledger and excluded from the paired revision prompts.
+
+A draft qualifies for continuation only if the first Lean attempt failed solely with structured `Tactic.unsolvedGoals` errors, the visible feedback contains a goal, and there are no other holes or environment errors. The verifier checks the saved failed source and report and recomputes eligibility. A goal printed alongside a tactic error is insufficient. An unfinished goal can be unchanged from the original.
+
+- **Restart** chooses one replacement tactic after introductions.
+- **Continue** keeps the qualifying draft tactic and applies the new choice to all remaining goals using `all_goals`. Without a qualifying draft it follows the same restart path.
+
+Each arm gets one revision. The retained prefix always comes from that trial’s validated draft, never from generated Lean text or a proposed repair. The runner reconstructs both the trial source and full checker source. A partial draft earns no standalone credit. In the completion rows, `partial` records a qualifying tactic and `prefix` records its use in a completed revision.
+
+The gate reports wins from the perspective of continuation. `extension_wins` lists targets won by a checked extension where both arms had the same partial tactic. `continuation_met` requires one or more such wins and zero restart-only wins. The original two-target net margin remains a secondary comparison. Report total trials, matched opportunities, attempts, completions, losses and costs separately. A sample with no qualifying drafts cannot estimate the success rate of extensions.
 
 ## Run locally
 
@@ -61,7 +76,7 @@ python3 -I -B scripts/proof_floor.py gate --block 1 --data "$OUT/v2s.jsonl" \
   --receipt "$RECEIPT" --out "$OUT/checks"
 ```
 
-Inspect `checks/results.json` and the individual reports. The `selections` list identifies the target, arm, chosen stage and source digest. Its `file` field points to a copy of the checked bytes under `checks/selected/` when a proof exists. The `comparison` and `final_only` fields score the two selection policies. The `recovered` counts measure their difference per arm. The `retention_met` flag concerns recoveries in Loop 1. Each policy's `margin_met` flag compares the two arms. Recheck with a fresh output path. Keep the original runtime when replaying old measurements. A runtime change invalidates its plan hash.
+Inspect `checks/results.json` and the individual reports. The `selections` list identifies the target, arm, chosen stage and source digest. Its `file` field points to a copy of the checked bytes under `checks/selected/` when a proof exists. The `comparison` and `final_only` fields score the two selection policies. The `recovered` counts measure their difference per arm. In the default experiment, `retention_met` concerns recoveries in Loop 1. Each policy's `margin_met` flag compares the two arms. Recheck with a fresh output path. Keep the original runtime when replaying old measurements. A runtime change invalidates its plan hash.
 
 A campaign stops before a shortened final trial. Replay requires the full trial allowance. Each formal row retains the monotonic duration and the span between the first and last ledger timestamps. If either exceeds 480 seconds or the ledger clock moves backwards, the row stays in the denominator and earns zero. Report these rows separately, since a suspended machine can affect one arm more than the other. Both arms treat Lean infrastructure diagnostics, including heartbeat exhaustion, as an unsuccessful worker run. A stored gate result must match the exact target for every attempt that cites it.
 

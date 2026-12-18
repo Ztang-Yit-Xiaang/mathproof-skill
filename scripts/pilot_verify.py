@@ -21,12 +21,57 @@ def require(value, problem):
         raise ValueError(problem)
 
 
-def source_for(record, answer, count):
+def source_for(record, answer, count, prefix=None):
     from mathproof_core import statement
     pilot.validate(answer, pilot.schema(count, False))
     polarity = answer["polarity"] if count else "claim"
     return (statement.target(record, polarity),
-            statement.solution_prefix(record, polarity) + pilot.proof(answer).encode())
+            statement.solution_prefix(record, polarity) + pilot.proof(answer, prefix).encode())
+
+
+def verify_feedback(trial, interval, output, stage, ctx):
+    """Check that feedback belongs to this worker, tactic and stage."""
+    from mathproof_core import statement
+
+    ledger = trial.ledger
+    routes = [e for e in interval if e["kind"] == "failed_route"]
+    if stage == 1:
+        require(not routes and not ({"feedback", "source"} & output.keys()),
+                "unexpected challenger feedback")
+        return
+
+    feedback = output["feedback"]
+    if feedback["outcome"] == "clean":
+        expected = dict(outcome="clean", detail="")
+        if stage == 0:
+            expected["partial"] = False
+        require(not routes and pilot.encode(feedback) == pilot.encode(expected),
+                "invalid clean proof feedback")
+        return
+    if feedback["outcome"] == "reused":
+        draft = trial.outputs[0]
+        require(stage == 2 and not routes and output["source"] == draft["source"]
+                and draft["feedback"]["outcome"] == "failed"
+                and feedback == dict(outcome="reused", detail=draft["feedback"]["detail"]),
+                "wrong reused feedback")
+        return
+
+    require(feedback["outcome"] == "failed" and len(routes) == 1, "missing draft failure or revision failure")
+    require(routes[0]["actor"]["context_id"] == ctx and routes[0]["claim"] == trial.claim,
+            "wrong failed-route worker")
+    route = routes[0]["data"]
+    report = json.loads(ledger.get_artifact(route["report_hash"]))
+    record = statement.load(ledger, trial.claim)
+    header = statement.solution_prefix(record, "claim").decode()
+    prefix = pilot.partial_route(trial.outputs) if stage == 2 and trial.arm == "continue" else None
+    expected_source = pilot.feedback_source(header, output["answer"], prefix)
+    require(report["source_hash"] == route["artifact"] == pilot.digest(expected_source.encode()),
+            "wrong failed draft or revision")
+    result = dict(outcome="failed", report=report)
+    expected = pilot.feedback(result)
+    if stage == 0:
+        expected["partial"] = pilot.unfinished(result)
+    require(pilot.encode(feedback) == pilot.encode(expected), "incorrect partial feedback or revision report")
 
 
 def receipt_data(trial, raw, events, seen):
@@ -72,6 +117,8 @@ def receipt_data(trial, raw, events, seen):
                     require(len(proofs) == 1 and proofs[0]["author_context"] == ctx
                             and all(proofs[0].get(k) == result[k] for k in ("source", "answer", "feedback")),
                             "formal proof feedback mismatch")
+                if trial.arm in pilot.REVISION_ARMS:
+                    verify_feedback(trial, interval, result, stage, ctx)
     require(steps and steps == raw["status"]["steps"], "missing or inconsistent receipts")
     require(pilot.encode(trial.outputs) == pilot.encode(raw["outputs"]), "transcript mismatch")
     if not trial.case["proof_steps"]:
@@ -118,10 +165,12 @@ def verify_row(folder, case, target, arm, seed, config, row, seen):
     require(pilot.encode(expected) == pilot.encode(row), "row mismatch")
     # Even if a later worker stopped, a nominated draft must match its
     # original artifact. Never recover it from an unverified row alone.
-    stages = (0, 2) if row["ok"] else (0,) if row.get("draft") is not None else ()
+    has_draft = row.get("draft") is not None or row.get("partial") is not None
+    stages = (0, 2) if row["ok"] else (0,) if has_draft else ()
     for stage in stages:
         output = trial.outputs[stage]
-        decl, source = source_for(record, output["answer"], len(case["proof_steps"]))
+        prefix = row.get("prefix") if stage == 2 else None
+        decl, source = source_for(record, output["answer"], len(case["proof_steps"]), prefix)
         require(source == ledger.get_artifact(output["source"]), "different proof source")
         if stage == 2 and row["candidate"]:
             return decl, source

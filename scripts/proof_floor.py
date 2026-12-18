@@ -34,7 +34,20 @@ def write_new(path, value):
         stream.write(pilot.encode(value) + "\n")
 
 
-def design(data, project, block=0):
+def continuation_jobs(cases, rows):
+    """Balance the first arm two to two within each predeclared stratum."""
+    first = set()
+    for group in source.GROUPS:
+        names = [row["name"] for row in rows if row["stratum"] == group]
+        require(len(names) == 4, "expected four targets per stratum")
+        first.update(sorted(names, key=lambda n: pilot.digest(("BM-003/continue/v1/" + n).encode()))[:2])
+    arms = pilot.REVISION_ARMS
+    return [(case, SEED, arm) for case in cases
+            for arm in (arms[::-1] if case["id"] in first else arms)]
+
+
+def design(data, project, block=0, experiment="review"):
+    require(experiment in ("review", "continuation"), "unknown experiment")
     rows = source.sample(data, block)
     # Only the formal statement may cross into an agent context.
     cases = [dict(id=r["name"], claim=r["theorem"], proof_steps=[]) for r in rows]
@@ -43,24 +56,30 @@ def design(data, project, block=0):
                   project=str(project), scripts=str(SCRIPTS))
     for case in cases:
         statement.build("pilot/" + case["id"], "pilot_target", props[case["id"]], source.OPEN)
-    jobs = pilot.design(cases, [SEED])
+    jobs = (continuation_jobs(cases, rows) if experiment == "continuation"
+            else pilot.design(cases, [SEED]))
     plan = pilot.manifest(SCRIPTS, project, config, pilot.encode(cases).encode(),
                           pilot.encode(props).encode(), [SEED], CAP)
     for script in (Path(__file__), HERE / "minif2f_sample.py", HERE / "pilot_verify.py"):
         plan["sha256"][script.name] = pilot.digest(script.read_bytes())
-    plan.update(benchmark="miniF2F-v2s", revision=source.REVISION, split="valid",
+    plan.update(experiment=experiment, benchmark="miniF2F-v2s", revision=source.REVISION, split="valid",
                 dataset_sha256=pilot.digest(data), strata=list(source.GROUPS),
                 order=[[c["id"], s, arm] for c,s,arm in jobs],
                 margin_net_targets=MARGIN, worker_seconds=pilot.WORKER_SECONDS,
                 sample_block=block, max_checks_per_trial=2, selection="latest-verified",
-                minimum_loop_recoveries=RETENTION_GAIN,
                 credit="checked original declaration and binding, revision preferred over draft",
                 tactics=list(pilot.TACTICS))
+    if experiment == "continuation":
+        plan.update(reviewer="loop", partial="Tactic.unsolvedGoals with visible goal only",
+                    success="matched checked extension win and no losses")
+    else:
+        plan["minimum_loop_recoveries"] = RETENTION_GAIN
     return plan, config, jobs, {r["name"]: r for r in rows}
 
 
 def pinned(args, pin):
-    meta = design(args.data.read_bytes(), args.project, getattr(args, "block", 0))
+    meta = design(args.data.read_bytes(), args.project, getattr(args, "block", 0),
+                  getattr(args, "experiment", "review"))
     raw = args.plan.read_bytes()
     require(pilot.digest(raw) == pin, "wrong plan digest")
     require(raw == (pilot.encode(meta[0]) + "\n").encode(), "changed plan or runtime")
@@ -81,6 +100,8 @@ def run(args):
         rows.append(row)
         write_new(out/key/"row.json", row)
         print(f"{len(rows)}/{len(jobs)} {key} {row['seconds']}s ok={row['ok']}", flush=True)
+        if not row["ok"] and row["error"] == "worker cannot find the frozen statement":
+            raise ValueError("incomplete campaign, worker ledger unavailable")
         if not row["ok"] and any(k in str(row["error"]) for k in ("digest", "model changed", "HTTP request failed")):
             raise ValueError("incomplete campaign, local model unavailable or changed")
     elapsed = time.monotonic()-start
@@ -90,20 +111,20 @@ def run(args):
     print("Completion SHA-256", pilot.digest((out/"complete.json").read_bytes()))
 
 
-def candidate(item, answer):
+def candidate(item, answer, prefix=None):
     """No generated text or serialized Lean file is used to construct this source."""
     pilot.validate(answer, pilot.schema(0, False))
-    body = pilot.proof(answer)
+    body = pilot.proof(answer, prefix)
     original = item["theorem"]
     require(source.proposition(item["name"], original) == item["prop"], "ledger type changed")
     alias = f"theorem {BRIDGE} : ({item['prop']}) := @{item['name']}\n"
     return (source.PREFIX + original + "\n" + body + "\n" + alias).encode()
 
 
-def nominate(proofs, item, answer):
+def nominate(proofs, item, answer, prefix=None):
     if answer is None:
         return None
-    content = candidate(item, answer)
+    content = candidate(item, answer, prefix)
     sha = pilot.digest(content)
     proofs[sha] = (item["name"], content)
     return sha
@@ -129,8 +150,11 @@ def replay(args):
         if row["ok"]:
             require(row["calls"] == pilot.MAX_RUNS, "missing generation")
         draft = nominate(proofs, item, row.get("draft"))
-        final = nominate(proofs, item, row["answer"]) if checked is not None else None
-        attempts.append(dict(id=case["id"], arm=arm, draft=draft, candidate=final, stratum=item["stratum"]))
+        final = nominate(proofs, item, row["answer"], row.get("prefix")) if checked is not None else None
+        attempt = dict(id=case["id"], arm=arm, draft=draft, candidate=final, stratum=item["stratum"])
+        if arm in pilot.REVISION_ARMS:
+            attempt.update(partial=row["partial"], prefix=row["prefix"])
+        attempts.append(attempt)
     require(sum(r["seconds"] for r in rows) <= complete["seconds"] + .001*len(rows), "inconsistent time")
     require(pinned(args, args.pin)[0] == plan, "changed plan")
     return complete, proofs, attempts
@@ -162,11 +186,12 @@ def verified(row, sha, checks):
     return result["passed"]
 
 
-def paired(arms):
-    require(arms and all(set(p) == {"baseline","loop"} for p in arms.values()), "unpaired sample")
-    counts = {arm: sum(p[arm] for p in arms.values()) for arm in ("baseline","loop")}
-    wins = sum(p["loop"] and not p["baseline"] for p in arms.values())
-    losses = sum(p["baseline"] and not p["loop"] for p in arms.values())
+def paired(arms, labels=("baseline", "loop")):
+    control, treatment = labels
+    require(arms and all(set(p) == set(labels) for p in arms.values()), "unpaired sample")
+    counts = {arm: sum(p[arm] for p in arms.values()) for arm in labels}
+    wins = sum(p[treatment] and not p[control] for p in arms.values())
+    losses = sum(p[control] and not p[treatment] for p in arms.values())
     return dict(successes=counts, total=len(arms), wins=wins, losses=losses,
                 ties=len(arms)-wins-losses, margin_met=wins-losses >= MARGIN, by_target=arms)
 
@@ -176,8 +201,10 @@ def score(attempts, checks):
     return preservation([{"draft": None, **row} for row in attempts], checks)["final_only"]
 
 
-def preservation(attempts, checks):
+def preservation(attempts, checks, experiment="review"):
     """Choose within a single trajectory. Even a superseded draft must have a valid receipt."""
+    require(experiment in ("review", "continuation"), "unknown experiment")
+    labels = pilot.REVISION_ARMS if experiment == "continuation" else ("baseline", "loop")
     expected = {r[k] for r in attempts for k in ("draft", "candidate") if r[k] is not None}
     require(checks.keys() == expected, "missing or extra results")
     kept, finals, selections = {}, {}, []
@@ -195,10 +222,27 @@ def preservation(attempts, checks):
             stage, source_hash = "draft", row["draft"]
         pair[arm] = source_hash is not None
         selections.append(dict(id=name, arm=arm, stage=stage, source=source_hash))
-    comparison, control = paired(kept), paired(finals)
+    comparison, control = paired(kept, labels), paired(finals, labels)
     gained = {arm: n - control["successes"][arm] for arm, n in comparison["successes"].items()}
-    return dict(selections=selections, comparison=comparison, final_only=control,
-                recovered=gained, retention_met=gained["loop"] >= RETENTION_GAIN)
+    result = dict(selections=selections, comparison=comparison, final_only=control, recovered=gained)
+    if experiment == "review":
+        result["retention_met"] = gained["loop"] >= RETENTION_GAIN
+    else:
+        # A win after an ordinary restart, or on a different draft, cannot
+        # establish that continuing from the same partial tactic helped.
+        restarts = {r["id"]: r["partial"] for r in attempts if r["arm"] == "restart"}
+        wins = []
+        for row in attempts:
+            name, partial, prefix = row["id"], row["partial"], row["prefix"]
+            require(partial is None or partial in pilot.TACTICS and row["draft"] is None,
+                    "invalid partial tactic")
+            if prefix is None:
+                continue
+            require(row["arm"] == "continue" and prefix == partial, "invalid prefix")
+            if prefix == restarts[name] and finals[name]["continue"] and not kept[name]["restart"]:
+                wins.append(name)
+        result.update(extension_wins=wins, continuation_met=bool(wins) and not comparison["losses"])
+    return result
 
 
 def save_selected(directory, selections, proofs):
@@ -224,6 +268,7 @@ def main():
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--block", type=int, default=0, help="zero-based block of four per stratum")
+    parser.add_argument("--experiment", choices=("review", "continuation"), default="review")
     parser.add_argument("--pin")
     parser.add_argument("--run", type=Path)
     parser.add_argument("--receipt")
@@ -231,7 +276,7 @@ def main():
     args = parser.parse_args()
     args.project = args.project.resolve()
     if args.action == "freeze":
-        plan = design(args.data.read_bytes(), args.project, args.block)[0]
+        plan = design(args.data.read_bytes(), args.project, args.block, args.experiment)[0]
         write_new(args.plan, plan)
         print("Plan SHA-256", pilot.digest(args.plan.read_bytes()))
         return
@@ -249,7 +294,7 @@ def main():
             parser.error("provide --out for a new check directory")
         checks = check(proofs, args.out, args.project)
         pinned(args, args.pin)
-        result = preservation(attempts, checks)
+        result = preservation(attempts, checks, args.experiment)
         save_selected(args.out, result["selections"], proofs)
         write_new(args.out/"results.json", dict(plan=args.pin, receipt=args.receipt,
                   attempts=attempts, checks=checks, **result))
