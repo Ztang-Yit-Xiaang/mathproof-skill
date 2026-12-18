@@ -34,13 +34,19 @@ def write_new(path, value):
         stream.write(pilot.encode(value) + "\n")
 
 
-EXPERIMENTS = {"review": ("baseline", "loop"), "continuation": pilot.REVISION_ARMS, "goals": pilot.GOAL_ARMS}
+EXPERIMENTS = {
+    "review": ("baseline", "loop"),
+    "continuation": pilot.REVISION_ARMS,
+    "goals": pilot.GOAL_ARMS,
+    "fallback": ("fixed", "guided"),
+}
 
 
 def continuation_jobs(cases, rows, experiment="continuation"):
     """Balance the first arm two to two within each predeclared stratum."""
     first = set()
-    salt = "BM-003/goals/v1/" if experiment == "goals" else "BM-003/continue/v1/"
+    policy = "continue" if experiment == "continuation" else experiment
+    salt = f"BM-003/{policy}/v1/"
     for group in source.GROUPS:
         names = [row["name"] for row in rows if row["stratum"] == group]
         require(len(names) == 4, "expected four targets per stratum")
@@ -76,7 +82,9 @@ def design(data, project, block=0, experiment="review"):
     if experiment != "review":
         plan.update(reviewer="loop", partial="Tactic.unsolvedGoals with visible goal only",
                     success="matched checked extension win and no losses")
-        if experiment == "goals":
+        if experiment == "fallback":
+            plan["control"] = "repeat only: nlinarith, or grind after nlinarith (v1)"
+        if experiment in ("goals", "fallback"):
             plan.update(selector="visible single numeric goal, then avoid immediate repeats (v1)",
                         success="checked win on matched changed choice and no losses")
     else:
@@ -161,7 +169,7 @@ def replay(args):
         attempt = dict(id=case["id"], arm=arm, draft=draft, candidate=final, stratum=item["stratum"])
         if arm in pilot.PARTIAL_ARMS:
             attempt.update(partial=row["partial"], prefix=row["prefix"])
-        if arm in pilot.GOAL_ARMS:
+        if arm in pilot.CHOICE_ARMS:
             attempt.update(choice=row["choice"], pair_key=row["pair_key"])
         attempts.append(attempt)
     require(sum(r["seconds"] for r in rows) <= complete["seconds"] + .001*len(rows), "inconsistent time")
@@ -210,7 +218,7 @@ def score(attempts, checks):
     return preservation([{"draft": None, **row} for row in attempts], checks)["final_only"]
 
 
-def guided_comparison(attempts, kept, finals):
+def guided_comparison(attempts, kept, finals, control):
     """Attribute a win only to a changed action on otherwise matched requests."""
     pairs = {}
     for row in attempts:
@@ -226,26 +234,30 @@ def guided_comparison(attempts, kept, finals):
         require(isinstance(choice, dict) and set(choice) == {"route", "proposed", "rule"}
                 and choice["route"] in pilot.TACTICS and choice["proposed"] in pilot.TACTICS,
                 "invalid decision")
-        rule = choice["rule"]
-        require((rule == "model" and choice["route"] == choice["proposed"])
-                or (row["arm"] == "guided" and
-                    ((rule == "numeric" and choice["route"] == "norm_num")
-                     or (rule == "repeat" and choice["proposed"] == prefix))), "invalid selection rule")
-        require(row["arm"] != "guided" or choice["route"] != prefix, "repeated tactic")
+        if row["arm"] == "guided":
+            rule = choice["rule"]
+            require((rule == "model" and choice["route"] == choice["proposed"])
+                    or (rule == "numeric" and choice["route"] == "norm_num")
+                    or (rule == "repeat" and choice["proposed"] == prefix), "invalid selection rule")
+            require(choice["route"] != prefix, "repeated tactic")
+        else:
+            # The control can be reconstructed without reading the goal.
+            require(choice == pilot.decision(control, prefix, choice["proposed"], ""),
+                    "invalid selection rule")
         pairs.setdefault(row["id"], {})[row["arm"]] = row
 
     matched, changed, wins = [], [], []
     for name, pair in pairs.items():
         if len(pair) != 2:
             continue
-        free, guided = pair["free"], pair["guided"]
-        if (free["prefix"] != guided["prefix"] or free["pair_key"] != guided["pair_key"]
-                or free["choice"]["proposed"] != guided["choice"]["proposed"]):
+        base, guided = pair[control], pair["guided"]
+        if (base["prefix"] != guided["prefix"] or base["pair_key"] != guided["pair_key"]
+                or base["choice"]["proposed"] != guided["choice"]["proposed"]):
             continue
         matched.append(name)
-        if free["choice"]["route"] != guided["choice"]["route"]:
+        if base["choice"]["route"] != guided["choice"]["route"]:
             changed.append(name)
-            if finals[name]["guided"] and not kept[name]["free"]:
+            if finals[name]["guided"] and not kept[name][control]:
                 wins.append(name)
     return dict(matched=matched, changed_choices=changed, guided_wins=wins)
 
@@ -276,8 +288,8 @@ def preservation(attempts, checks, experiment="review"):
     result = dict(selections=selections, comparison=comparison, final_only=control, recovered=gained)
     if experiment == "review":
         result["retention_met"] = gained["loop"] >= RETENTION_GAIN
-    elif experiment == "goals":
-        result.update(guided_comparison(attempts, kept, finals))
+    elif experiment in ("goals", "fallback"):
+        result.update(guided_comparison(attempts, kept, finals, labels[0]))
         result["guidance_met"] = bool(result["guided_wins"]) and not comparison["losses"]
     else:
         # A win after an ordinary restart, or on a different draft, cannot

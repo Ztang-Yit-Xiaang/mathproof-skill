@@ -6,7 +6,7 @@ The [proof-floor runner](../scripts/proof_floor.py) compares two ways to choose 
 
 Use the validation split from [miniF2F-v2s at the pinned revision](https://github.com/roozbeh-mohit/miniF2F_v2/tree/905eca84f37cf38a49ec54f0f03e7bf99b510168). The [paper by Ospanov, Farnia and Yousefzadeh](https://arxiv.org/abs/2511.03108) describes the dataset. The upstream [license](https://github.com/roozbeh-mohit/miniF2F_v2/blob/905eca84f37cf38a49ec54f0f03e7bf99b510168/LICENSE) is Apache-2.0. The runner requires the exact JSONL digest before it selects any statement. The repository's tests use synthetic data.
 
-The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. A declaration may end in a single placeholder proof line. The sampler removes that exact suffix and preserves the theorem. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
+The [sampler](../scripts/minif2f_sample.py) takes four validation names each from `mathd_algebra_`, `mathd_numbertheory_` and the remaining entries. Within each stratum, it ranks names by the SHA-256 of UTF-8 `BM-003/v1/` followed by the name. The default block, 0, takes the lowest four. Block 1 takes positions five through eight in every stratum. Larger nonnegative blocks take the next disjoint groups of four and fail if a stratum has too few cases. The block is part of the plan digest. A declaration may end in a single placeholder proof line. The sampler removes that exact suffix and applies the legacy sum notation update described below. The prover receives the formal theorem, instructions and the history of this attempt. No solutions or informal problem descriptions enter the prompt.
 
 | Rule | Both arms |
 |---|---|
@@ -55,6 +55,16 @@ Repeating a tactic can be useful. The policy treats repetition as a possible sta
 
 Within each stratum the two names with the lowest SHA-256 of UTF-8 `BM-003/goals/v1/` followed by the name run guided first. A matched opportunity requires the same prefix, the same three request hashes and the same proposed tactic. The gate reports `matched`, `changed_choices` and `guided_wins` as target lists. The pilot flag `guidance_met` requires a checked guided-only win on a matched change and no free-only wins anywhere in the sample. The primary denominator still includes every pair. An empty list of changed choices leaves the effect of the rule unmeasured.
 
+## Fixed fallback versus goal guidance
+
+Use `--experiment fallback` on every command to isolate the value of consulting the goal. Both arms keep checked drafts and extend the same kinds of partial proofs. The model receives the same instructions and menu in both arms. The goal-guided arm keeps the rule above.
+
+The **fixed** arm executes any proposal different from the prefix. For an immediate repeat it uses `nlinarith`, switching to `grind` if the prefix itself is `nlinarith`. It ignores the text of the residual goal. The guided arm can also override a non-repeated proposal for a numeric goal. This experiment compares the complete policies.
+
+Balance the order as above with the salt `BM-003/fallback/v1/`. A matched pair requires the same prefix, request hashes and proposal. Compare the **executed** tactics, since the two rules can choose the same fallback. Report agreements and changes separately. `guidance_met` requires a guided-only checked win on a matched change and zero fixed-only wins over the whole block. For multiple blocks, freeze all plans before generation, report the pooled counts with the same rule and keep every pair in the denominator.
+
+For compatibility with Lean 4.35, the sampler updates the separator in simple legacy sums such as `∑ k in S, k` to `∑ k ∈ S, k` before building either view. Keep the pinned input alongside the migrated declaration and disclose any affected targets. Padding after `:= by` is ignored only when extracting the ledger type. The checker still checks the declaration and its binding.
+
 ## Run locally
 
 Use a separate built copy of the repository's pinned Lean project. Start from the repository root with Python 3.12 and local Ollama available. Keep the downloaded corpus, outputs and ledgers outside Git. The commands below use block 1 for the follow-up. Keep the same block for every command. The script refuses a different local model digest. Inspect the upstream formal statements before allowing Lean to elaborate them.
@@ -94,6 +104,6 @@ A campaign stops before a shortened final trial. Replay requires the full trial 
 
 ## Interpretation
 
-The ledger uses an equivalent universal proposition. Trial feedback uses smaller imports. Each checker input retains the original theorem statement and opened namespaces, restores full imports and omits the unbounded heartbeat override. A second declaration instantiates the external theorem at the ledger type. The local checker must accept both names on the pinned project. Its default timeout applies separately per distinct source. This is local evidence. The operator, installed packages and model server are trusted.
+The ledger uses an equivalent universal proposition. Trial feedback uses smaller imports. Each checker input retains the theorem statement with the documented notation migration and opened namespaces, restores full imports and omits the unbounded heartbeat override. A second declaration instantiates the external theorem at the ledger type. The local checker must accept both names on the pinned project. Its default timeout applies separately per distinct source. This is local evidence. The operator, installed packages and model server are trusted.
 
 Report total calls, tokens, missing usage, wall time and checking time per arm. Divide total arm cost by the number of distinct targets proved, leaving the ratio undefined on zero successes. If both arms used the same proof, report its checking cost once for wall time and once per arm for comparison. Keep fidelity judgments separate. A proof about the wrong statement still counts in a formal benchmark and does not solve the informal problem. Public problems can occur in training data. This small validation sample and a bounded tactic menu support a local comparison only.

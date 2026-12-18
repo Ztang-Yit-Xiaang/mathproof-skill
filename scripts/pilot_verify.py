@@ -120,7 +120,7 @@ def receipt_data(trial, raw, events, seen):
                             "formal proof feedback mismatch")
                 if trial.arm in pilot.PARTIAL_ARMS:
                     choice = None
-                    if stage == 2 and trial.arm in pilot.GOAL_ARMS:
+                    if stage == 2 and trial.arm in pilot.CHOICE_ARMS:
                         prefix = pilot.partial_route(trial.outputs)
                         if prefix is not None:
                             choice = pilot.decision(trial.arm, prefix, result["answer"]["route"],

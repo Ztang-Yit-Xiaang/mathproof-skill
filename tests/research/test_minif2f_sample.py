@@ -75,6 +75,22 @@ class SampleTests(unittest.TestCase):
         self.assertEqual(nested["informal"], f"Prompt {name}")
         self.assertEqual(bare["prop"], "True")
 
+    def test_padding_after_by_stays_in_the_checked_declaration(self):
+        name = self.rows[0]["name"]
+        original = f"theorem {name} : True := by \t"
+        self.rows[0]["formal_statement"] = original + "\n  sorry"
+        row = sample(self.rows)[0]
+        self.assertEqual(row["theorem"], original)
+        self.assertEqual(row["prop"], "True")
+
+    def test_old_summation_separator_updates_both_views_only(self):
+        name = self.rows[0]["name"]
+        theorem = f"theorem {name} (s : Finset ℕ) : (∑ i in s, i) = (∑ j ∈ s, j) := by"
+        self.rows[0]["formal_statement"] = theorem
+        row = sample(self.rows)[0]
+        self.assertEqual(row["theorem"], theorem.replace(" i in ", " i ∈ "))
+        self.assertEqual(row["prop"], "∀ (s : Finset ℕ), (∑ i ∈ s, i) = (∑ j ∈ s, j)")
+
     def test_malformed_declarations(self):
         for decl in (
             "theorem wrong : True := by",

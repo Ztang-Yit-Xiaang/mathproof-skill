@@ -99,7 +99,8 @@ def validate(answer, spec):
 
 REVISION_ARMS = ("restart", "continue")
 GOAL_ARMS = ("free", "guided")
-PARTIAL_ARMS = (*REVISION_ARMS, *GOAL_ARMS)
+CHOICE_ARMS = (*GOAL_ARMS, "fixed")
+PARTIAL_ARMS = (*REVISION_ARMS, *CHOICE_ARMS)
 CHALLENGED = ("loop", *PARTIAL_ARMS)
 
 
@@ -230,7 +231,15 @@ def guided_route(prefix, proposed, detail):
 
 
 def decision(arm, prefix, proposed, detail):
-    if arm == "guided":
+    if arm == "fixed":
+        if prefix not in TACTICS or proposed not in TACTICS:
+            raise ValueError("untrusted tactic choice")
+        # This control deliberately ignores the goal, even for numeric targets.
+        if proposed == prefix:
+            route, rule = ("grind" if prefix == "nlinarith" else "nlinarith"), "fixed"
+        else:
+            route, rule = proposed, "model"
+    elif arm == "guided":
         route, rule = guided_route(prefix, proposed, detail)
     else:
         route, rule = proposed, "model"
@@ -253,6 +262,12 @@ def formal_imports(header):
         modules.append("Analysis.Real.Sqrt")
     for token, module in (("Real.pi", "Analysis.SpecialFunctions.Trigonometric.Basic"),
                           ("Nat.digits", "Data.Nat.Digits.Defs"),
+                          ("Nat.ofDigits", "Data.Nat.Digits.Defs"),
+                          ("[MOD", "Data.Nat.ModEq"),
+                          ("ℕ+", "Data.PNat.Basic"),
+                          ("Irreducible", "Algebra.Group.Irreducible.Defs"),
+                          ("IsMinOn", "Order.Filter.Extr"),
+                          ("Complex.", "Basic.Complex.Basic"),
                           ("Nat.Prime", "Data.Nat.Prime.Defs"),
                           ("Nat.divisors", "NumberTheory.Divisors"),
                           ("EuclideanSpace", "Analysis.InnerProductSpace.PiL2"),
@@ -263,7 +278,7 @@ def formal_imports(header):
                           ("ℂ", "Data.Complex.Basic")):
         if token in header:
             modules.append(module)
-    return "".join(f"import Mathlib.{name}\n" for name in modules) + FORMAL_IMPORTS
+    return "".join(f"import Mathlib.{name}\n" for name in dict.fromkeys(modules)) + FORMAL_IMPORTS
 
 
 def feedback_source(header, answer, prefix=None):
@@ -292,7 +307,7 @@ def record_answer(ledger, claim, actor, answer, stage, arm, project, deadline, p
         raise ValueError("worker cannot find the frozen statement")
     header = statement.solution_prefix(frozen, polarity).decode()
     # Faster imports for trial feedback. Save the exact frozen header separately for the gate.
-    if prefix is not None and (arm not in ("continue", *GOAL_ARMS) or stage != 2):
+    if prefix is not None and (arm not in ("continue", *CHOICE_ARMS) or stage != 2):
         raise ValueError("unexpected continuation")
     action = executed(answer, choice)
     body = proof(action, prefix)
@@ -348,7 +363,7 @@ def worker():
             validate(result["answer"], req["model"]["schema"])
             actor = {"context_id": os.environ["MATHPROOF_CONTEXT_ID"], "role": req["role"], "kind": "agent"}
             choice = None
-            if req["arm"] in GOAL_ARMS and req["stage"] == 2 and req.get("prefix") is not None:
+            if req["arm"] in CHOICE_ARMS and req["stage"] == 2 and req.get("prefix") is not None:
                 choice = decision(req["arm"], req["prefix"], result["answer"]["route"], req["detail"])
                 result["choice"] = choice
             result.update(record_answer(Ledger(req["ledger"]), req["claim"], actor, result["answer"],
@@ -396,7 +411,7 @@ class Trial:
 
     def command(self, text, model, tools):
         stage = len(self.outputs)
-        prefix = partial_route(self.outputs) if self.arm in ("continue", *GOAL_ARMS) and stage == 2 else None
+        prefix = partial_route(self.outputs) if self.arm in ("continue", *CHOICE_ARMS) and stage == 2 else None
         req = {"scripts": self.config["scripts"], "project": self.config["project"],
                "deadline": min(self.deadline, time.monotonic() + WORKER_SECONDS),
                "ledger": str(Path(self.ledger.directory).resolve()),
@@ -404,7 +419,7 @@ class Trial:
                "role": "challenger" if self.arm in CHALLENGED and stage == 1 else "prover",
                "prefix": prefix,
                "model": self.model_request(text, model, stage)}
-        if prefix is not None and self.arm in GOAL_ARMS:
+        if prefix is not None and self.arm in CHOICE_ARMS:
             req["detail"] = self.outputs[0]["feedback"]["detail"]
         return [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker"], encode(req)
 
@@ -492,7 +507,7 @@ def summarize(trial, status, replayed, patches, seconds):
         if trial.arm in PARTIAL_ARMS:
             partial = partial_route(outputs) if receipts and receipts[0]["outcome"] == "completed" else None
             row.update(partial=partial, prefix=partial if ok and trial.arm != "restart" else None)
-        if trial.arm in GOAL_ARMS:
+        if trial.arm in CHOICE_ARMS:
             choice = last.get("choice") if ok else None
             # Same three requests, including the history, and same proposed
             # tactic. A different proposal cannot demonstrate a selector win.

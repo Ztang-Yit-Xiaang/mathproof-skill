@@ -42,6 +42,9 @@ def proposition(name, raw):
 
     The proof gate uses the original header and checks the bridge to this type.
     """
+    # Only the ledger parser ignores padding after "by". Keep the original
+    # spacing in the declaration sent to the model and the final checker.
+    raw = raw.rstrip(" \t")
     if (not re.fullmatch("[a-z][a-z0-9_]*", name) or not raw.startswith("theorem " + name)
             or not raw.endswith(":= by") or raw.count(":=") != 1):
         raise ValueError("unexpected declaration")
@@ -68,9 +71,12 @@ def sample(raw, block=0):
         if r["header"] != HEADER:
             raise ValueError("unexpected header")
         # Some pinned statements include a placeholder in the proof slot.
-        # Strip only that exact terminal line. The header and type are unchanged.
+        # Strip only that exact terminal line before migrating the separator.
         name = r["name"]
         theorem = r["formal_statement"].removesuffix("\n  sorry")
+        # Lean 4.35 removed the old big-operator separator. Limit the migration
+        # to a single simple identifier directly after the summation symbol.
+        theorem = re.sub(r"∑ ([a-zA-Z][a-zA-Z0-9_]*) in ", r"∑ \1 ∈ ", theorem)
         result.append(dict(name=name, stratum=group(name), theorem=theorem,
                            prop=proposition(name, theorem), informal=r["informal statement"]))
     return result
