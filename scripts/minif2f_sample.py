@@ -71,9 +71,11 @@ def sample(raw, block=0):
         if r["header"] != HEADER:
             raise ValueError("unexpected header")
         # Some pinned statements include a placeholder in the proof slot.
-        # Strip only that exact terminal line before migrating the separator.
+        # Accept only the two terminal placeholder spellings after "by".
         name = r["name"]
-        theorem = r["formal_statement"].removesuffix("\n  sorry")
+        theorem = r["formal_statement"]
+        suffix = " sorry" if theorem.endswith(":= by sorry") else "\n  sorry"
+        theorem = theorem.removesuffix(suffix)
         # Lean 4.35 removed the old big-operator separator. Limit the migration
         # to a single simple identifier directly after the summation symbol.
         theorem = re.sub(r"∑ ([a-zA-Z][a-zA-Z0-9_]*) in ", r"∑ \1 ∈ ", theorem)

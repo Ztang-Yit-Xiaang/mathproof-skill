@@ -39,7 +39,26 @@ EXPERIMENTS = {
     "continuation": pilot.REVISION_ARMS,
     "goals": pilot.GOAL_ARMS,
     "fallback": ("fixed", "guided"),
+    "menu": pilot.MENU_ARMS,
 }
+
+
+def opening_menus(rows, block):
+    """A Williams design across two consecutive 12-target blocks.
+
+    Relabel the first row to give the canonical order. Within each stratum
+    every tactic occupies every position and precedes each other tactic once.
+    """
+    w = (0, 1, 7, 2, 6, 3, 5, 4)
+    require(len(pilot.TACTICS) == len(w), "expected eight tactics")
+    menus = {}
+    for group_index, group in enumerate(source.GROUPS):
+        names = [r["name"] for r in rows if r["stratum"] == group]
+        names.sort(key=lambda n: pilot.digest(("BM-003/menu-row/v1/" + n).encode()))
+        for rank, name in enumerate(names):
+            shift = (4 * (block % 2) + 2 * group_index + rank) % 8
+            menus[name] = [pilot.TACTICS[w.index((v + shift) % 8)] for v in w]
+    return menus
 
 
 def continuation_jobs(cases, rows, experiment="continuation"):
@@ -61,6 +80,10 @@ def design(data, project, block=0, experiment="review"):
     rows = source.sample(data, block)
     # Only the formal statement may cross into an agent context.
     cases = [dict(id=r["name"], claim=r["theorem"], proof_steps=[]) for r in rows]
+    if experiment == "menu":
+        menus = opening_menus(rows, block)
+        for case in cases:
+            case["opening_menu"] = menus[case["id"]]
     props = {r["name"]: r["prop"] for r in rows}
     config = dict(model=MODEL, digest=DIGEST, preamble=source.OPEN,
                   project=str(project), scripts=str(SCRIPTS))
@@ -82,6 +105,10 @@ def design(data, project, block=0, experiment="review"):
     if experiment != "review":
         plan.update(reviewer="loop", partial="Tactic.unsolvedGoals with visible goal only",
                     success="matched checked extension win and no losses")
+        if experiment == "menu":
+            plan.update(menus=menus, selector="Williams order, opening prompt and schema only (v1)",
+                        continuation="repeat only: nlinarith, or grind after nlinarith (v1)",
+                        success="net gain of at least two checked targets")
         if experiment == "fallback":
             plan["control"] = "repeat only: nlinarith, or grind after nlinarith (v1)"
         if experiment in ("goals", "fallback"):
@@ -171,6 +198,8 @@ def replay(args):
             attempt.update(partial=row["partial"], prefix=row["prefix"])
         if arm in pilot.CHOICE_ARMS:
             attempt.update(choice=row["choice"], pair_key=row["pair_key"])
+        if "opening_menu" in case:
+            attempt.update(menu=row["menu"], opening=row["opening"])
         attempts.append(attempt)
     require(sum(r["seconds"] for r in rows) <= complete["seconds"] + .001*len(rows), "inconsistent time")
     require(pinned(args, args.pin)[0] == plan, "changed plan")
@@ -262,6 +291,41 @@ def guided_comparison(attempts, kept, finals, control):
     return dict(matched=matched, changed_choices=changed, guided_wins=wins)
 
 
+def menu_comparison(attempts):
+    """Count first-call choices independently of whether a revision succeeded."""
+    positions = {arm: [0] * len(pilot.TACTICS) for arm in pilot.MENU_ARMS}
+    pairs = {}
+    for row in attempts:
+        arm, menu, opening = row["arm"], row["menu"], row["opening"]
+        require(isinstance(menu, list)
+                and tuple(menu) == pilot.tactic_menu({"opening_menu": menu}, arm, 0), "wrong menu")
+        require(opening in menu or (opening is None and not row["draft"] and not row["candidate"]),
+                "unknown opening")
+        require(row["partial"] is None or row["partial"] == opening and row["draft"] is None,
+                "wrong partial tactic")
+        prefix, choice = row["prefix"], row["choice"]
+        if prefix is not None:
+            require(prefix == row["partial"] and isinstance(choice, dict)
+                    and choice == pilot.decision(arm, prefix, choice.get("proposed"), ""),
+                    "wrong fixed fallback")
+        else:
+            require(choice is None and row["pair_key"] is None, "unexpected continuation")
+        if opening is not None:
+            positions[arm][menu.index(opening)] += 1
+        pairs.setdefault(row["id"], {})[arm] = row
+
+    reordered, changed, missing = [], [], []
+    for name, pair in pairs.items():
+        fixed, balanced = pair["fixed"], pair["balanced"]
+        if fixed["menu"] != balanced["menu"]:
+            reordered.append(name)
+        if fixed["opening"] is None or balanced["opening"] is None:
+            missing.append(name)
+        elif fixed["menu"] != balanced["menu"] and fixed["opening"] != balanced["opening"]:
+            changed.append(name)
+    return dict(positions=positions, reordered=reordered, changed_openings=changed, missing_openings=missing)
+
+
 def preservation(attempts, checks, experiment="review"):
     """Choose within a single trajectory. Even a superseded draft must have a valid receipt."""
     require(experiment in EXPERIMENTS, "unknown experiment")
@@ -288,6 +352,8 @@ def preservation(attempts, checks, experiment="review"):
     result = dict(selections=selections, comparison=comparison, final_only=control, recovered=gained)
     if experiment == "review":
         result["retention_met"] = gained["loop"] >= RETENTION_GAIN
+    elif experiment == "menu":
+        result.update(menu_comparison(attempts))
     elif experiment in ("goals", "fallback"):
         result.update(guided_comparison(attempts, kept, finals, labels[0]))
         result["guidance_met"] = bool(result["guided_wins"]) and not comparison["losses"]
