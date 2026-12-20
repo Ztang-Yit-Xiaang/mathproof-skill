@@ -100,7 +100,13 @@ def validate(answer, spec):
 REVISION_ARMS = ("restart", "continue")
 GOAL_ARMS = ("free", "guided")
 MENU_ARMS = ("fixed", "balanced")
-CHOICE_ARMS = (*GOAL_ARMS, *MENU_ARMS)
+FIRST_INSTRUCTION = "Choose the first tactic."
+WORDING = {
+    "first": FIRST_INSTRUCTION,
+    "goal": "Select the tactic most likely to solve this goal. List order carries no information.",
+}
+WORDING_ARMS = tuple(WORDING)
+CHOICE_ARMS = (*GOAL_ARMS, *MENU_ARMS, *WORDING_ARMS)
 PARTIAL_ARMS = (*REVISION_ARMS, *CHOICE_ARMS)
 CHALLENGED = ("loop", *PARTIAL_ARMS)
 
@@ -126,8 +132,8 @@ def proof(answer, prefix=None):
 
 
 def tactic_menu(case, arm, stage):
-    """Only the balanced arm's first request may permute the trusted menu."""
-    if arm != "balanced" or stage != 0:
+    """The menu treatment and both wording arms share the pinned opening order."""
+    if stage != 0 or (arm != "balanced" and arm not in WORDING_ARMS):
         return TACTICS
     order = case.get("opening_menu")
     if (not isinstance(order, list) or not all(isinstance(t, str) for t in order)
@@ -182,7 +188,8 @@ def formal_prompt(theorem, arm, stage, prior, tactics=TACTICS):
                 if arm in CHALLENGED else "Review your draft using Lean's response and suggest a tactic for the final attempt.")
         return text + role + (" Give result flaw or no-flaw, step 1 or null, and short problem and repair "
                               "fields. Return JSON only.")
-    instruction = "Choose the first tactic." if stage == 0 else "Choose the final tactic after reading the feedback."
+    instruction = (WORDING.get(arm, FIRST_INSTRUCTION) if stage == 0 else
+                   "Choose the final tactic after reading the feedback.")
     return text + instruction + " Return JSON with route and a reason of at most 20 words."
 
 
@@ -243,7 +250,7 @@ def guided_route(prefix, proposed, detail):
 
 
 def decision(arm, prefix, proposed, detail):
-    if arm in MENU_ARMS:
+    if arm in MENU_ARMS or arm in WORDING_ARMS:
         if prefix not in TACTICS or proposed not in TACTICS:
             raise ValueError("untrusted tactic choice")
         # This control deliberately ignores the goal, even for numeric targets.
