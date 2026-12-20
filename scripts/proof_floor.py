@@ -40,6 +40,7 @@ EXPERIMENTS = {
     "goals": pilot.GOAL_ARMS,
     "fallback": ("fixed", "guided"),
     "menu": pilot.MENU_ARMS,
+    "wording": pilot.WORDING_ARMS,
 }
 
 
@@ -80,7 +81,7 @@ def design(data, project, block=0, experiment="review"):
     rows = source.sample(data, block)
     # Only the formal statement may cross into an agent context.
     cases = [dict(id=r["name"], claim=r["theorem"], proof_steps=[]) for r in rows]
-    if experiment == "menu":
+    if experiment in ("menu", "wording"):
         menus = opening_menus(rows, block)
         for case in cases:
             case["opening_menu"] = menus[case["id"]]
@@ -105,8 +106,12 @@ def design(data, project, block=0, experiment="review"):
     if experiment != "review":
         plan.update(reviewer="loop", partial="Tactic.unsolvedGoals with visible goal only",
                     success="matched checked extension win and no losses")
-        if experiment == "menu":
-            plan.update(menus=menus, selector="Williams order, opening prompt and schema only (v1)",
+        if experiment in ("menu", "wording"):
+            if experiment == "wording":
+                plan.update(instructions=dict(pilot.WORDING), selector="same Williams order, opening instruction only (v1)")
+            else:
+                plan["selector"] = "Williams order, opening prompt and schema only (v1)"
+            plan.update(menus=menus,
                         continuation="repeat only: nlinarith, or grind after nlinarith (v1)",
                         success="net gain of at least two checked targets")
         if experiment == "fallback":
@@ -291,9 +296,10 @@ def guided_comparison(attempts, kept, finals, control):
     return dict(matched=matched, changed_choices=changed, guided_wins=wins)
 
 
-def menu_comparison(attempts):
+def menu_comparison(attempts, experiment="menu"):
     """Count first-call choices independently of whether a revision succeeded."""
-    positions = {arm: [0] * len(pilot.TACTICS) for arm in pilot.MENU_ARMS}
+    arms = EXPERIMENTS[experiment]
+    positions = {arm: [0] * len(pilot.TACTICS) for arm in arms}
     pairs = {}
     for row in attempts:
         arm, menu, opening = row["arm"], row["menu"], row["opening"]
@@ -315,15 +321,27 @@ def menu_comparison(attempts):
         pairs.setdefault(row["id"], {})[arm] = row
 
     reordered, changed, missing = [], [], []
+    to_first, from_first = [], []
     for name, pair in pairs.items():
-        fixed, balanced = pair["fixed"], pair["balanced"]
-        if fixed["menu"] != balanced["menu"]:
+        left, right = (pair[arm] for arm in arms)
+        different = left["menu"] != right["menu"]
+        if experiment == "wording":
+            require(not different, "wording arms must share the opening menu")
+        if different:
             reordered.append(name)
-        if fixed["opening"] is None or balanced["opening"] is None:
+        if left["opening"] is None or right["opening"] is None:
             missing.append(name)
-        elif fixed["menu"] != balanced["menu"] and fixed["opening"] != balanced["opening"]:
+        elif (different or experiment == "wording") and left["opening"] != right["opening"]:
             changed.append(name)
-    return dict(positions=positions, reordered=reordered, changed_openings=changed, missing_openings=missing)
+            if experiment == "wording":
+                if left["opening"] == left["menu"][0]:
+                    from_first.append(name)
+                elif right["opening"] == right["menu"][0]:
+                    to_first.append(name)
+    counts = dict(positions=positions, changed_openings=changed, missing_openings=missing)
+    if experiment == "wording":
+        return dict(counts, to_first=to_first, from_first=from_first)
+    return dict(counts, reordered=reordered)
 
 
 def preservation(attempts, checks, experiment="review"):
@@ -352,8 +370,8 @@ def preservation(attempts, checks, experiment="review"):
     result = dict(selections=selections, comparison=comparison, final_only=control, recovered=gained)
     if experiment == "review":
         result["retention_met"] = gained["loop"] >= RETENTION_GAIN
-    elif experiment == "menu":
-        result.update(menu_comparison(attempts))
+    elif experiment in ("menu", "wording"):
+        result.update(menu_comparison(attempts, experiment))
     elif experiment in ("goals", "fallback"):
         result.update(guided_comparison(attempts, kept, finals, labels[0]))
         result["guidance_met"] = bool(result["guided_wins"]) and not comparison["losses"]

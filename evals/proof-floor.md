@@ -79,6 +79,17 @@ The assignment uses a Williams design. In each stratum across the two blocks, ev
 
 The gate reports first-choice counts by position in `positions`, starting with position one. Inspect `reordered`, `changed_openings` and `missing_openings` alongside proof outcomes. Report the pooled net gain on all 24 targets, with a two-target pilot threshold. Report same-menu controls and the 21 reordered cases separately. A position change alone earns no credit. This design measures the prompt and schema together and cannot isolate either effect.
 
+## Does the opening instruction change the result?
+
+Use `--experiment wording` at freeze, run, replay and gate on two consecutive fresh blocks. Freeze both plans before generating any answers. Each target receives the same Williams row in both arms, including its exact JSON enum. The plan stores `menus` and the two `instructions`. Only the opening instruction changes.
+
+- `first` uses “Choose the first tactic.”
+- `goal` uses “Select the tactic most likely to solve this goal. List order carries no information.”
+
+Within each block and stratum, run `goal` first on the two lowest hashes with salt `BM-003/wording/v1/`. Both arms then use the canonical order, the same challenger and fixed continuation rule, and retain the latest verified proof. The next requests must match for identical histories. The comparison measures the entire instruction change, including the explicit cue about order.
+
+Report the net number of verified problems (`goal` minus `first`) over all 24 targets. The pilot threshold is two additional verified problems. Compare `positions` and `changed_openings` separately. The fields `from_first` and `to_first` list problems where the selected tactic moved away from or onto the top item. Incomplete pairs appear in `missing_openings` and remain in the proof denominator. All pairs have identical menus, so any mismatch invalidates this comparison.
+
 ## Run locally
 
 Use a separate built copy of the repository's pinned Lean project. Start from the repository root with Python 3.12 and local Ollama available. Keep the downloaded corpus, outputs and ledgers outside Git. The commands below use block 1 for the follow-up. Keep the same block for every command. The script refuses a different local model digest. Inspect the upstream formal statements before allowing Lean to elaborate them.
